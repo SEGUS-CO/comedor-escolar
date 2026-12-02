@@ -52,6 +52,8 @@ Route::middleware('auth')->group(function () {
     Route::prefix('top-ups')->name('top-ups.')->group(function () {
         Route::get('/', [TopUpController::class, 'index'])->middleware('can:top_ups.view')->name('index');
         Route::get('/create', [TopUpController::class, 'create'])->middleware('can:top_ups.cash')->name('create');
+        Route::get('/students', [TopUpController::class, 'students'])->middleware('can:top_ups.cash')->name('students');
+        Route::get('/quote', [TopUpController::class, 'quote'])->middleware('can:top_ups.cash')->name('quote');
         Route::post('/', [TopUpController::class, 'store'])->middleware('can:top_ups.cash')->name('store');
         Route::post('/{topUp}/approve', [TopUpController::class, 'approve'])->middleware('can:top_ups.approve')->name('approve');
         Route::get('/{topUp}/receipt', [TopUpController::class, 'receipt'])->middleware('can:top_ups.view')->name('receipt');
