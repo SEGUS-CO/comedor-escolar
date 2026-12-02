@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Process;
@@ -57,6 +58,15 @@ class DemoSetup extends Command
 
         $hash = Hash::make(config('demo.password'));
         $owner->table('users')->whereIn('email', array_keys(config('demo.users')))->update(['password' => $hash]);
+
+        // The seed's predictable tokens (DEMO-<code>) get their ciphertext here, because only Laravel
+        // knows APP_KEY: their stickers can then be printed again without reissuing them.
+        $tokens = $owner->select("SELECT t.id, 'DEMO-' || s.student_code AS token FROM student_qr_tokens t
+            JOIN students s ON s.id = t.student_id
+            WHERE t.revoked_at IS NULL AND t.token_encrypted IS NULL AND t.token_hash = sha256(convert_to('DEMO-' || s.student_code, 'UTF8'))");
+        foreach ($tokens as $t) {
+            $owner->update('UPDATE student_qr_tokens SET token_encrypted = ? WHERE id = ?', [Crypt::encryptString($t->token), $t->id]);
+        }
 
         $this->table([__('demo_setup.email'), __('demo_setup.role'), __('demo_setup.password')],
             collect(config('demo.users'))->map(fn ($role, $email) => [$email, $role, config('demo.password')])->values());

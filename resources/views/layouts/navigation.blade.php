@@ -4,7 +4,7 @@
         ['pos.index', 'pos', 'pos.access'],
         ['students.index', 'students', 'students.view'],
         ['top-ups.index', 'top_ups', 'top_ups.view'],
-        ['qr.stickers', 'stickers', 'qr_tokens.manage'],
+        ['qr.stickers', 'stickers', 'qr_tokens.print'],
         ['reports.index', 'reports', 'reports.view'],
         ['settings.index', 'settings', 'schools.manage'],
         ['portal.index', 'portal', 'guardian_portal.access'],

@@ -21,34 +21,57 @@
 
             <section class="bg-white rounded-lg shadow-sm p-5">
                 <h2 class="text-sm font-semibold uppercase text-gray-500">{{ __('students.qr.title') }}</h2>
-                @if ($issuedToken)
-                    <div class="mt-3 rounded-lg border-2 border-emerald-500 p-3 text-center">
-                        <div class="inline-block">{!! app(\App\Services\Qr\QrTokenService::class)->svg($issuedToken, 200) !!}</div>
-                        <p class="mt-2 text-sm text-emerald-800 font-medium">{{ __('students.qr.shown_once') }}</p>
-                        <button type="button" onclick="window.print()" class="mt-2 rounded-md bg-gray-800 px-3 py-1 text-sm text-white print:hidden">{{ __('students.qr.print') }}</button>
-                    </div>
-                @elseif ($qr)
-                    <p class="mt-2 text-gray-700">{{ __('students.qr.active', ['hint' => $qr->token_hint, 'date' => \App\Support\SchoolTime::format($qr->issued_at)]) }}</p>
+                @if ($qr)
+                    @if ($qr->token !== null)
+                        @can('qr_tokens.print')
+                            <div class="mt-3 text-center"><div class="inline-block">{!! app(\App\Services\Qr\QrTokenService::class)->svg($qr->token, 180) !!}</div></div>
+                        @endcan
+                    @endif
+                    <p class="mt-2 text-gray-700">{{ __('students.qr.active', ['hint' => $qr->hint, 'date' => \App\Support\SchoolTime::format($qr->issued_at)]) }}</p>
+                    @if ($qr->token === null)<p class="mt-2 text-sm text-amber-700">{{ __('students.qr.needs_reissue') }}</p>@endif
                 @else
                     <p class="mt-2 text-gray-700">{{ __('students.qr.none') }}</p>
                 @endif
-                @can('qr_tokens.manage')
-                    <div class="mt-4 space-y-3 print:hidden">
-                        <form method="POST" action="{{ route('students.qr.issue', $student) }}">
-                            @csrf
-                            <button class="rounded-md bg-emerald-700 px-3 py-2 text-sm font-semibold text-white">{{ $qr ? __('students.qr.reissue') : __('students.qr.issue') }}</button>
-                        </form>
-                        @if ($qr && ! $issuedToken)
-                            <form method="POST" action="{{ route('students.qr.revoke', $student) }}" class="flex gap-2">
-                                @csrf @method('DELETE')
-                                <label for="reason" class="sr-only">{{ __('students.qr.reason') }}</label>
-                                <input id="reason" name="reason" required minlength="5" placeholder="{{ __('students.qr.reason') }}" class="flex-1 rounded-md border-gray-300 text-sm">
-                                <button class="rounded-md bg-red-600 px-3 py-2 text-sm text-white">{{ __('students.qr.revoke') }}</button>
+                <div class="mt-4 space-y-3 print:hidden">
+                    @can('qr_tokens.print')
+                        @if (! $qr || $qr->token !== null)
+                            <a href="{{ route('qr.stickers', ['students' => [$student->id]]) }}" class="inline-block rounded-md bg-emerald-700 px-3 py-2 text-sm font-semibold text-white">{{ __('students.qr.print') }}</a>
+                        @endif
+                    @endcan
+                    @can('qr_tokens.manage')
+                        @if (! $qr)
+                            <form method="POST" action="{{ route('students.qr.issue', $student) }}">
+                                @csrf
+                                <button class="rounded-md bg-emerald-700 px-3 py-2 text-sm font-semibold text-white">{{ __('students.qr.issue') }}</button>
                             </form>
+                        @else
+                            <details class="rounded-md border border-red-200 p-3" @if ($errors->hasAny(['confirm', 'reason'])) open @endif>
+                                <summary class="cursor-pointer text-sm font-medium text-red-700">{{ __('students.qr.reissue') }}</summary>
+                                <form method="POST" action="{{ route('students.qr.issue', $student) }}" class="mt-3 space-y-2">
+                                    @csrf
+                                    <label for="reissue_reason" class="sr-only">{{ __('students.qr.reissue_reason') }}</label>
+                                    <input id="reissue_reason" name="reason" required minlength="5" maxlength="150" placeholder="{{ __('students.qr.reissue_reason') }}" class="w-full rounded-md border-gray-300 text-sm">
+                                    <label class="flex items-start gap-2 text-sm">
+                                        <input type="checkbox" name="confirm" value="1" required class="mt-1 rounded border-gray-300 text-red-600">
+                                        <span>{{ __('students.qr.reissue_confirm', ['hint' => $qr->hint]) }}</span>
+                                    </label>
+                                    <x-input-error :messages="$errors->get('confirm')" />
+                                    <button class="rounded-md bg-red-600 px-3 py-2 text-sm font-semibold text-white">{{ __('students.qr.reissue') }}</button>
+                                </form>
+                            </details>
+                            <details class="rounded-md border p-3">
+                                <summary class="cursor-pointer text-sm text-gray-700">{{ __('students.qr.revoke') }}</summary>
+                                <form method="POST" action="{{ route('students.qr.revoke', $student) }}" class="mt-3 flex gap-2">
+                                    @csrf @method('DELETE')
+                                    <label for="reason" class="sr-only">{{ __('students.qr.reason') }}</label>
+                                    <input id="reason" name="reason" required minlength="5" placeholder="{{ __('students.qr.reason') }}" class="flex-1 rounded-md border-gray-300 text-sm">
+                                    <button class="rounded-md bg-red-600 px-3 py-2 text-sm text-white">{{ __('students.qr.revoke') }}</button>
+                                </form>
+                            </details>
                             <x-input-error :messages="$errors->get('reason')" />
                         @endif
-                    </div>
-                @endcan
+                    @endcan
+                </div>
             </section>
 
             @can('movements.adjust')

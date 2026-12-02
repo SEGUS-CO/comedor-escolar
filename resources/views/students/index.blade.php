@@ -33,10 +33,25 @@
         </div>
     </form>
 
+    @canany(['qr_tokens.print', 'qr_tokens.manage'])
+        <form id="selection" method="GET" action="{{ route('qr.stickers') }}" class="mb-3 flex flex-wrap gap-2 print:hidden">
+            @can('qr_tokens.print')
+                <button class="rounded-md bg-emerald-700 px-3 py-2 text-sm font-semibold text-white">{{ __('students.selection.print') }}</button>
+            @endcan
+            @can('qr_tokens.manage')
+                <button formaction="{{ route('qr.reissue') }}" class="rounded-md bg-white border border-red-300 px-3 py-2 text-sm text-red-700">{{ __('students.selection.reissue') }}</button>
+            @endcan
+        </form>
+    @endcanany
+
     <div class="bg-white rounded-lg shadow-sm overflow-hidden">
         <table class="hidden md:table min-w-full divide-y divide-gray-200">
             <thead class="bg-gray-50 text-left text-xs font-semibold uppercase text-gray-500">
                 <tr>
+                    @canany(['qr_tokens.print', 'qr_tokens.manage'])
+                        <th class="px-4 py-3"><input type="checkbox" aria-label="{{ __('students.selection.all') }}" class="rounded border-gray-300"
+                            onclick="document.querySelectorAll('input[form=selection]').forEach(c => c.checked = this.checked)"></th>
+                    @endcanany
                     <th class="px-4 py-3">{{ __('students.fields.code') }}</th>
                     <th class="px-4 py-3">{{ __('students.fields.name') }}</th>
                     <th class="px-4 py-3">{{ __('students.fields.grade') }}</th>
@@ -47,17 +62,21 @@
             <tbody class="divide-y divide-gray-100">
                 @forelse ($students as $s)
                     <tr class="hover:bg-gray-50">
+                        @canany(['qr_tokens.print', 'qr_tokens.manage'])
+                            <td class="px-4 py-2"><input type="checkbox" form="selection" name="students[]" value="{{ $s->id }}" aria-label="{{ $s->full_name }}" class="rounded border-gray-300"></td>
+                        @endcanany
                         <td class="px-4 py-2 font-mono text-sm">{{ $s->student_code }}</td>
                         <td class="px-4 py-2"><a href="{{ route('students.show', $s) }}" class="font-medium text-emerald-800 hover:underline">{{ $s->full_name }}</a>
                             @unless ($s->active)<span class="ml-2 text-xs text-gray-500">{{ __('students.inactive') }}</span>@endunless</td>
                         <td class="px-4 py-2">{{ $s->grade_name }}</td>
                         <td class="px-4 py-2 text-right"><x-balance-badge :units="(int) $s->balance_units" :low="(bool) $s->is_low_balance" /></td>
                         <td class="px-4 py-2 text-right">
+                            @can('qr_tokens.print')<a href="{{ route('qr.stickers', ['students' => [$s->id]]) }}" class="mr-3 text-sm text-gray-700 hover:underline">{{ __('students.qr.column') }}</a>@endcan
                             @can('top_ups.cash')<a href="{{ route('top-ups.create', ['student' => $s->id]) }}" class="text-sm text-emerald-700 hover:underline">{{ __('students.top_up') }}</a>@endcan
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="5" class="px-4 py-6 text-center text-gray-500">{{ __('students.none') }}</td></tr>
+                    <tr><td colspan="6" class="px-4 py-6 text-center text-gray-500">{{ __('students.none') }}</td></tr>
                 @endforelse
             </tbody>
         </table>

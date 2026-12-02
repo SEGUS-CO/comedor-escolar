@@ -37,7 +37,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/search', [PosController::class, 'search'])->name('search');
         Route::get('/stats', [PosController::class, 'stats'])->name('stats');
         Route::post('/scan', [PosController::class, 'scan'])->middleware('can:pos.register_meal')->name('scan');
-        Route::post('/reverse', [PosController::class, 'reverse'])->middleware('can:movements.reverse')->name('reverse');
+        Route::post('/reverse', [PosController::class, 'reverse'])->middleware('can:movements.reverse_some')->name('reverse');
     });
 
     // Students (specific routes before the ones with parameters)
@@ -56,9 +56,11 @@ Route::middleware('auth')->group(function () {
         Route::delete('/{student}/qr', [QrController::class, 'revoke'])->middleware('can:qr_tokens.manage')->name('qr.revoke');
     });
 
-    // QR stickers
-    Route::get('/qr/stickers', [QrController::class, 'stickers'])->middleware('can:qr_tokens.manage')->name('qr.stickers');
-    Route::post('/qr/stickers', [QrController::class, 'printStickers'])->middleware('can:qr_tokens.manage')->name('qr.stickers.print');
+    // QR stickers: print the SAME token (qr_tokens.print) vs reissue for loss or theft (qr_tokens.manage)
+    Route::get('/qr/stickers', [QrController::class, 'stickers'])->middleware('can:qr_tokens.print')->name('qr.stickers');
+    Route::post('/qr/stickers', [QrController::class, 'printStickers'])->middleware('can:qr_tokens.print')->name('qr.stickers.print');
+    Route::get('/qr/reissue', [QrController::class, 'confirmReissue'])->middleware('can:qr_tokens.manage')->name('qr.reissue');
+    Route::post('/qr/reissue', [QrController::class, 'reissue'])->middleware('can:qr_tokens.manage')->name('qr.reissue.store');
 
     // Reports
     Route::get('/reports', [ReportController::class, 'index'])->middleware('can:reports.view')->name('reports.index');

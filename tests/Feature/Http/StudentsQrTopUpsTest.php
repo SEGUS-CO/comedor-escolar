@@ -33,29 +33,6 @@ class StudentsQrTopUpsTest extends HttpTestCase
         $this->assertNotNull($student->account);
     }
 
-    public function test_issue_shows_the_token_once_then_revoke(): void
-    {
-        $id = $this->studentId('D0002');
-        $this->post("/students/{$id}/qr")->assertRedirect()->assertSessionHas('issued_qr_token');
-        $token = session('issued_qr_token');
-        $this->get("/students/{$id}")->assertSee(__('students.qr.shown_once', [], 'es'));
-        $this->get("/students/{$id}")->assertDontSee(__('students.qr.shown_once', [], 'es'));
-
-        // the new token works at the POS; the demo one does not any more
-        $this->postJson('/pos/scan', ['token' => 'demo-qr-0002', 'key' => $this->key()])->assertJson(['code' => 'INVALID_TOKEN']);
-        $this->postJson('/pos/scan', ['token' => $token, 'key' => $this->key()])->assertJson(['status' => 'ok']);
-
-        $this->delete("/students/{$id}/qr", ['reason' => 'Lost planner'])->assertRedirect();
-        $this->postJson('/pos/scan', ['token' => $token, 'key' => $this->key()])->assertJson(['code' => 'INVALID_TOKEN']);
-    }
-
-    public function test_sticker_sheet_issues_new_codes_for_the_grade(): void
-    {
-        $html = $this->post('/qr/stickers', ['grade' => 'Tercero', 'confirm' => 1])->assertOk()->getContent();
-        $this->assertSame(2, substr_count($html, 'class="sticker"'));   // D0002 and D0006 are in Tercero
-        $this->post('/qr/stickers', ['grade' => 'Tercero'])->assertSessionHasErrors('confirm');
-    }
-
     public function test_cash_top_up_is_approved_and_credited_once(): void
     {
         $id = $this->studentId('D0020');

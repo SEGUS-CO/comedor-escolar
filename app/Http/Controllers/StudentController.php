@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Student;
+use App\Services\Qr\QrTokenService;
 use App\Support\CurrentSchool;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -50,8 +51,7 @@ class StudentController extends Controller
             'student' => $student,
             'guardians' => $student->guardians()->orderByPivot('is_primary', 'desc')->get(),
             'movements' => $student->movements()->with('topUp')->paginate(15),
-            'qr' => $student->activeQrToken,
-            'issuedToken' => session('issued_qr_token'),
+            'qr' => app(QrTokenService::class)->activeTokens([$student->id])->first(),
         ]);
     }
 
