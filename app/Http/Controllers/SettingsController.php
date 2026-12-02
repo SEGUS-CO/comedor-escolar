@@ -3,9 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Models\MealPrice;
+use App\Models\School;
+use App\Services\TopUps\TopUpShortcuts;
 use App\Support\CurrentSchool;
 use App\Support\DatabaseError;
 use App\Support\Money;
+use App\Support\SchoolTime;
 use DateTimeZone;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
@@ -17,14 +20,15 @@ use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use InvalidArgumentException;
 
-/** School settings: regional settings, meal prices, users and roles. Each tab has its own permission. */
+/** School settings: regional settings, meal prices, top-ups and payments, users and roles. Each tab has its own permission. */
 class SettingsController extends Controller
 {
     public const SCHOOL_ROLES = ['school_admin', 'treasurer', 'cashier', 'guardian'];
 
     public function index(): RedirectResponse
     {
-        foreach (['settings.regional' => 'settings.regional', 'prices.manage' => 'settings.prices', 'users.manage' => 'settings.users'] as $p => $r) {
+        foreach (['settings.regional' => 'settings.regional', 'prices.manage' => 'settings.prices', 'schools.manage' => 'settings.payments',
+            'users.manage' => 'settings.users'] as $p => $r) {
             if (Gate::allows($p)) {
                 return redirect()->route($r);
             }
@@ -60,6 +64,46 @@ class SettingsController extends Controller
         }
 
         return redirect()->route('settings.regional')->with('status_message', __('settings.saved'));
+    }
+
+    /** Who pays the gateway commission, and the top-up shortcuts. */
+    public function payments(): View
+    {
+        $school = app(CurrentSchool::class)->get();
+
+        return view('settings.payments', [
+            'school' => $school,
+            'shortcuts' => TopUpShortcuts::configured($school),
+            'preview' => TopUpShortcuts::forSchool($school, SchoolTime::today()),
+            'max' => TopUpShortcuts::MAX,
+        ]);
+    }
+
+    public function updatePayments(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'gateway_fee_mode' => ['required', Rule::in([School::FEE_SCHOOL_ABSORBS, School::FEE_GUARDIAN_PAYS])],
+            'defaults' => ['nullable', 'boolean'],
+            'shortcuts' => ['nullable', 'array', 'max:'.TopUpShortcuts::MAX],
+            'shortcuts.*.label' => ['nullable', 'string', 'max:40'],
+            'shortcuts.*.kind' => ['required', Rule::in(['UNITS', TopUpShortcuts::REST_OF_MONTH])],
+            'shortcuts.*.units' => ['nullable', 'integer', 'min:1', 'max:1000'],   // empty UNITS row = unused
+        ], [], __('settings.payments_fields'));
+
+        $list = collect($data['shortcuts'] ?? [])
+            ->filter(fn ($s) => $s['kind'] === TopUpShortcuts::REST_OF_MONTH || ! empty($s['units']))
+            ->map(fn ($s) => array_filter([
+                'label' => trim((string) ($s['label'] ?? '')) ?: null,
+                'units' => $s['kind'] === 'UNITS' ? (int) $s['units'] : null,
+                'kind' => $s['kind'] === TopUpShortcuts::REST_OF_MONTH ? TopUpShortcuts::REST_OF_MONTH : null,
+            ], fn ($v) => $v !== null))->values()->all();
+
+        app(CurrentSchool::class)->get()->update([
+            'gateway_fee_mode' => $data['gateway_fee_mode'],
+            'top_up_shortcuts' => ($data['defaults'] ?? false) || $list === [] ? null : $list,
+        ]);
+
+        return redirect()->route('settings.payments')->with('status_message', __('settings.saved'));
     }
 
     public function prices(): View

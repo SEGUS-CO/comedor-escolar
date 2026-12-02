@@ -79,8 +79,11 @@ class DemoGateway implements PaymentGateway
         ];
     }
 
+    /** Same formula as Wompi, with the demo rates (so the per-school fee mode can be shown). */
     public function estimatedFee(int $amountMinor): int
     {
-        return 0;
+        $fee = config('payments.fee.demo');
+
+        return intdiv($amountMinor * $fee['percent_bp'], 10000) + $fee['fixed_minor'];
     }
 }

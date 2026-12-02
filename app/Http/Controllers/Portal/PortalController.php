@@ -8,6 +8,7 @@ use App\Models\Guardian;
 use App\Models\MealPrice;
 use App\Models\Student;
 use App\Services\Payments\PaymentService;
+use App\Services\TopUps\TopUpShortcuts;
 use App\Support\CurrentSchool;
 use App\Support\DatabaseError;
 use App\Support\Money;
@@ -51,8 +52,8 @@ class PortalController extends Controller
             'price' => $this->price(),
             'gatewaySupported' => $gateway->supportsCurrency($school->currency_code),
             'gatewayCode' => $gateway->code(),
-            'shortcuts' => collect([5, 10, 20, config('comedor.top_up_shortcuts.month')])
-                ->map(fn ($q) => max($q, $school->min_top_up_units))->unique()->values(),
+            'shortcuts' => collect(TopUpShortcuts::forSchool($school, SchoolTime::today()))
+                ->filter(fn ($s) => $s['units'] >= $school->min_top_up_units)->unique('units')->values(),
         ]);
     }
 
@@ -62,11 +63,15 @@ class PortalController extends Controller
         $this->myStudent($student);
         $price = $this->price();
         $qty = max(0, min(1000, $request->integer('quantity')));
-        $total = $price ? $qty * (int) $price->price_minor : 0;
+        if (! $price) {
+            return response()->json(['total' => null, 'fee' => null, 'charged' => null]);
+        }
+        $a = $this->payments->amounts(app(CurrentSchool::class)->get(), $qty * (int) $price->price_minor);
 
         return response()->json([
-            'total' => $price ? Money::format($total, $price->currency_code) : null,
-            'fee' => $price ? Money::format($this->payments->gateway()->estimatedFee($total), $price->currency_code) : null,
+            'total' => Money::format($a['meals'], $price->currency_code),
+            'fee' => Money::format($a['fee'], $price->currency_code),
+            'charged' => Money::format($a['charged'], $price->currency_code),
         ]);
     }
 

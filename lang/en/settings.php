@@ -1,9 +1,31 @@
 <?php
 
 return [
-    'tabs' => ['regional' => 'Regional settings', 'prices' => 'Meal price', 'users' => 'Users and roles'],
+    'tabs' => ['regional' => 'Regional settings', 'prices' => 'Meal price', 'payments' => 'Top-ups and payments', 'users' => 'Users and roles'],
     'saved' => 'Settings saved.',
     'currency_locked' => 'The currency cannot change: the school already has prices, top-ups or movements.',
+    'payments' => [
+        'fee_title' => 'Online payment gateway commission',
+        'fee_modes' => ['SCHOOL_ABSORBS' => 'The school absorbs it', 'GUARDIAN_PAYS' => 'The guardian pays it'],
+        'fee_help' => [
+            'SCHOOL_ABSORBS' => 'The guardian pays only the meals; the school receives that amount minus the commission.',
+            'GUARDIAN_PAYS' => 'The commission is added to the total the guardian sees before paying; the school receives the full value of the meals.',
+        ],
+        'shortcuts_title' => 'Top-up shortcuts',
+        'shortcuts_help' => 'Quick quantity buttons in treasury and in the guardian portal. Leave a row empty to skip it.',
+        'kinds' => ['UNITS' => 'Fixed quantity', 'REST_OF_MONTH' => 'Rest of the month'],
+        'columns' => ['label' => 'Label', 'kind' => 'Type', 'units' => 'Meals'],
+        'restore_defaults' => 'Restore the default shortcuts',
+        'preview' => 'Today they look like this:',
+        'rest_of_month_note' => '"Rest of the month" counts school days (Monday to Friday) from today to the end of the month, without public holidays.',
+    ],
+    'payments_fields' => [
+        'gateway_fee_mode' => 'Who pays the commission',
+        'shortcuts' => 'Shortcuts',
+        'shortcuts.*.label' => 'Label',
+        'shortcuts.*.kind' => 'Type',
+        'shortcuts.*.units' => 'Meals',
+    ],
     'regional_fields' => [
         'currency_code' => 'Currency',
         'default_locale' => 'School language',

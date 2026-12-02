@@ -1,9 +1,31 @@
 <?php
 
 return [
-    'tabs' => ['regional' => 'Configuración regional', 'prices' => 'Precio del almuerzo', 'users' => 'Usuarios y roles'],
+    'tabs' => ['regional' => 'Configuración regional', 'prices' => 'Precio del almuerzo', 'payments' => 'Recargas y pagos', 'users' => 'Usuarios y roles'],
     'saved' => 'Configuración guardada.',
     'currency_locked' => 'La moneda no se puede cambiar: el colegio ya tiene precios, recargas o movimientos.',
+    'payments' => [
+        'fee_title' => 'Comisión de la pasarela de pago en línea',
+        'fee_modes' => ['SCHOOL_ABSORBS' => 'La absorbe el colegio', 'GUARDIAN_PAYS' => 'La paga el acudiente'],
+        'fee_help' => [
+            'SCHOOL_ABSORBS' => 'El acudiente paga solo el valor de los almuerzos; el colegio recibe ese valor menos la comisión.',
+            'GUARDIAN_PAYS' => 'La comisión se suma al total que ve el acudiente antes de pagar; el colegio recibe el valor completo de los almuerzos.',
+        ],
+        'shortcuts_title' => 'Atajos de recarga',
+        'shortcuts_help' => 'Botones de cantidad rápida en tesorería y en el portal de acudientes. Deje una fila vacía para no usarla.',
+        'kinds' => ['UNITS' => 'Cantidad fija', 'REST_OF_MONTH' => 'Lo que queda del mes'],
+        'columns' => ['label' => 'Etiqueta', 'kind' => 'Tipo', 'units' => 'Almuerzos'],
+        'restore_defaults' => 'Volver a los atajos predeterminados',
+        'preview' => 'Hoy se ven así:',
+        'rest_of_month_note' => '"Lo que queda del mes" cuenta los días hábiles (lunes a viernes) desde hoy hasta fin de mes, sin festivos.',
+    ],
+    'payments_fields' => [
+        'gateway_fee_mode' => 'Quién paga la comisión',
+        'shortcuts' => 'Atajos',
+        'shortcuts.*.label' => 'Etiqueta',
+        'shortcuts.*.kind' => 'Tipo',
+        'shortcuts.*.units' => 'Almuerzos',
+    ],
     'regional_fields' => [
         'currency_code' => 'Moneda',
         'default_locale' => 'Idioma del colegio',

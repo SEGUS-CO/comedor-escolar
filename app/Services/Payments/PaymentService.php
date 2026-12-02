@@ -4,6 +4,7 @@ namespace App\Services\Payments;
 
 use App\Models\GatewayPayment;
 use App\Models\Guardian;
+use App\Models\School;
 use App\Models\Student;
 use App\Models\TopUp;
 use App\Support\CurrentSchool;
@@ -26,6 +27,35 @@ class PaymentService
         };
     }
 
+    /**
+     * What the guardian pays for meals worth $mealsMinor. SCHOOL_ABSORBS: exactly the meals (the fee is
+     * informational). GUARDIAN_PAYS: the smallest amount whose commission still leaves the school the
+     * full value of the meals (gross-up), so `charged - fee(charged) >= meals`.
+     *
+     * @return array{meals: int, fee: int, charged: int, guardian_pays: bool}
+     */
+    public function amounts(School $school, int $mealsMinor): array
+    {
+        $gateway = $this->gateway();
+        if ($school->gateway_fee_mode !== School::FEE_GUARDIAN_PAYS || $mealsMinor <= 0) {
+            return ['meals' => $mealsMinor, 'fee' => $mealsMinor > 0 ? $gateway->estimatedFee($mealsMinor) : 0,
+                'charged' => $mealsMinor, 'guardian_pays' => false];
+        }
+        $charged = $mealsMinor;
+        for ($i = 0; $i < 50; $i++) {   // fixed point of c = meals + fee(c); converges geometrically
+            $next = $mealsMinor + $gateway->estimatedFee($charged);
+            if ($next === $charged) {
+                break;
+            }
+            $charged = $next;
+        }
+        while ($charged - $gateway->estimatedFee($charged) < $mealsMinor) {
+            $charged++;
+        }
+
+        return ['meals' => $mealsMinor, 'fee' => $charged - $mealsMinor, 'charged' => $charged, 'guardian_pays' => true];
+    }
+
     /** Creates the PENDING top-up (channel GATEWAY) and its gateway payment, in one transaction. */
     public function start(Student $student, Guardian $guardian, int $quantity): GatewayPayment
     {
@@ -40,6 +70,7 @@ class PaymentService
                 'channel' => 'GATEWAY',
                 'quantity_units' => $quantity,
             ])->fresh();
+            $amounts = $this->amounts($school, (int) $topUp->total_amount_minor);
 
             return GatewayPayment::query()->create([
                 'school_id' => $school->id,
@@ -47,7 +78,8 @@ class PaymentService
                 'gateway_code' => $gateway->code(),
                 'reference' => 'CE-'.$school->id.'-'.$topUp->id.'-'.Str::upper(Str::random(6)),
                 'currency_code' => $topUp->currency_code,
-                'amount_minor' => (int) $topUp->total_amount_minor,
+                'amount_minor' => $amounts['charged'],
+                'fee_minor' => $amounts['guardian_pays'] ? $amounts['fee'] : 0,
             ])->fresh();
         });
     }
