@@ -1,0 +1,54 @@
+<?php
+
+namespace Tests\Unit;
+
+use PHPUnit\Framework\TestCase;
+
+/** Every translation key exists in every supported language, and views have no hand-written text. */
+class TranslationsTest extends TestCase
+{
+    private const LOCALES = ['en', 'es'];
+
+    private static function keys(array $array, string $prefix = ''): array
+    {
+        $keys = [];
+        foreach ($array as $key => $value) {
+            $keys = array_merge($keys, is_array($value) ? self::keys($value, "{$prefix}{$key}.") : ["{$prefix}{$key}"]);
+        }
+
+        return $keys;
+    }
+
+    public function test_all_languages_have_the_same_files_and_keys(): void
+    {
+        $base = dirname(__DIR__, 2).'/lang';
+        $files = array_map('basename', glob("{$base}/en/*.php"));
+        $this->assertNotEmpty($files);
+
+        foreach (self::LOCALES as $locale) {
+            $this->assertEqualsCanonicalizing($files, array_map('basename', glob("{$base}/{$locale}/*.php")), "Files differ in lang/{$locale}");
+        }
+        foreach ($files as $file) {
+            $reference = self::keys(require "{$base}/en/{$file}");
+            foreach (self::LOCALES as $locale) {
+                $this->assertEqualsCanonicalizing($reference, self::keys(require "{$base}/{$locale}/{$file}"), "Keys differ in lang/{$locale}/{$file}");
+            }
+        }
+    }
+
+    public function test_views_contain_no_hand_written_text(): void
+    {
+        $views = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(dirname(__DIR__, 2).'/resources/views'));
+        foreach ($views as $view) {
+            if (! str_ends_with($view->getFilename(), '.blade.php')) {
+                continue;
+            }
+            $text = file_get_contents($view->getPathname());
+            $text = preg_replace('/\{\{--.*?--\}\}|\{\{.*?\}\}|\{!!.*?!!\}/s', '', $text);   // Blade echoes/comments
+            $text = preg_replace('/<(script|style)\b.*?<\/\1>/is', '', $text);
+            $text = preg_replace('/<[^>]*>/s', '', $text);                               // tags
+            $text = preg_replace('/^\s*@\w+(\(.*\))?\s*$/m', '', $text);                 // directives
+            $this->assertSame('', trim(html_entity_decode($text)), "Hand-written text in {$view->getPathname()}");
+        }
+    }
+}

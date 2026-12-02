@@ -1,0 +1,121 @@
+#!/usr/bin/env bash
+# ==================================================================
+# Full test suite: database rules + PHP. One command:  composer test   (or scripts/test-db.sh)
+#
+# 1. Creates a throwaway database (default: comedor_test), migrates it with dbmate, seeds it.
+# 2. Runs migration/rollback checks, the SQL rule tests, the concurrency tests, PHPUnit and Pint.
+# 3. Drops the database at the end, whatever happens.
+#
+# Needs: psql, dbmate, php. And a PostgreSQL SUPERUSER connection (it creates/drops the test
+# database and switches between comedor_owner and comedor_app, so no role passwords are needed):
+#   TEST_DB_ADMIN_URL   default postgres://postgres@127.0.0.1:55432/postgres  (docker compose up -d)
+#   TEST_DB_NAME        default comedor_test
+# Example against a local cluster:  TEST_DB_ADMIN_URL=postgres://postgres@localhost:5432/postgres composer test
+# ==================================================================
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+
+ADMIN_URL="${TEST_DB_ADMIN_URL:-postgres://postgres@127.0.0.1:55432/postgres}"
+DB="${TEST_DB_NAME:-comedor_test}"
+
+if [[ ! "$DB" =~ ^[a-z0-9_]*test[a-z0-9_]*$ ]]; then
+    echo "Refusing to run: TEST_DB_NAME must contain 'test' (got '$DB'). This script DROPS that database." >&2
+    exit 2
+fi
+for tool in psql dbmate php; do
+    command -v "$tool" >/dev/null || { echo "Missing tool: $tool (see docs/DATABASE.md)" >&2; exit 2; }
+done
+
+# URL of another database on the same server: replace the path, keep credentials and query string.
+db_url() {
+    local base="${ADMIN_URL%%\?*}" query=""
+    [[ "$ADMIN_URL" == *\?* ]] && query="${ADMIN_URL#*\?}"
+    base="${base%/*}/$1"
+    local extra="${2:-}"
+    if [[ -n "$query" && -n "$extra" ]]; then echo "$base?$query&$extra"
+    elif [[ -n "$query$extra" ]]; then echo "$base?$query$extra"
+    else echo "$base"; fi
+}
+
+ADMIN_DB_URL="$(db_url "$DB")"
+OWNER_URL="$(db_url "$DB" "role=comedor_owner")"      # superuser login, acting as the schema owner
+[[ "$OWNER_URL" == *sslmode=* ]] || OWNER_URL="$OWNER_URL&sslmode=disable"
+
+PASSED=0
+pass() { PASSED=$((PASSED + 1)); echo "  PASS $*"; }
+section() { echo; echo "── $* ──"; }
+psql_admin() { psql "$ADMIN_URL" -X -q -v ON_ERROR_STOP=1 "$@"; }
+psql_as() { local role="$1"; shift; PGOPTIONS="-c role=$role" psql "$ADMIN_DB_URL" -X -q -v ON_ERROR_STOP=1 "$@"; }
+dbm() { dbmate --url "$OWNER_URL" --migrations-dir db/migrations --no-dump-schema "$@"; }
+
+cleanup() {
+    psql "$ADMIN_URL" -X -q -c "DROP DATABASE IF EXISTS ${DB}_concurrency WITH (FORCE)" -c "DROP DATABASE IF EXISTS $DB WITH (FORCE)" >/dev/null 2>&1 || true
+}
+trap cleanup EXIT
+
+section "Server"
+psql_admin -At -c "SELECT version()"
+cleanup
+
+section "Bootstrap, migrations and seed"
+psql_admin -v db="$DB" -f db/bootstrap/create-roles-and-database.sql >/dev/null
+dbm up >/dev/null
+dbm rollback >/dev/null
+[[ "$(psql "$ADMIN_DB_URL" -X -At -c "SELECT count(*) FROM pg_tables WHERE schemaname = 'public' AND tablename <> 'schema_migrations'")" == 0 ]]
+dbm up >/dev/null
+pass "T24 dbmate up -> rollback (empty schema) -> up"
+
+psql_admin -v db="$DB" -f db/bootstrap/create-roles-and-database.sql >/dev/null
+psql_as comedor_owner -f db/seeds/demo.sql >/dev/null 2>&1
+SEED_AGAIN="$(psql_as comedor_owner -f db/seeds/demo.sql 2>&1)"
+grep -q "already exists: nothing loaded" <<<"$SEED_AGAIN"
+pass "T26 bootstrap and seed are idempotent (run twice)"
+
+section "SQL rule tests (as comedor_app)"
+if ! SQL_OUT="$(psql "$ADMIN_DB_URL" -X -q -v ON_ERROR_STOP=1 -f tests/Database/schema_rules.sql 2>&1)"; then
+    echo "$SQL_OUT" >&2
+    exit 1
+fi
+sed -n 's/.*NOTICE:  PASS /  PASS /p' <<<"$SQL_OUT"
+PASSED=$((PASSED + $(grep -c 'NOTICE:  PASS' <<<"$SQL_OUT")))
+
+section "Concurrency (separate sessions, committed, on a copy of the test database)"
+psql_admin -c "CREATE DATABASE ${DB}_concurrency TEMPLATE $DB OWNER comedor_owner"
+CONC_URL="$(db_url "${DB}_concurrency")"
+till() {   # till <label> <student_code> <key> <seconds-to-hold-the-transaction>
+    PGOPTIONS="-c role=comedor_app" psql "$CONC_URL" -X -q -At \
+        -c "BEGIN" \
+        -c "SELECT set_config('app.school_id', (SELECT id FROM schools WHERE code = 'DEMO')::text, true)" \
+        -c "SELECT '$1 ' || movement_id || ' ' || was_duplicate FROM fn_register_meal_consumption((SELECT id FROM students WHERE student_code = '$2'), '$3', NULL)" \
+        -c "SELECT pg_sleep($4)" -c "COMMIT" 2>&1 | grep -E "^$1 |ERROR" || true
+}
+OUT="$( { till A D0004 conc-key-A-0001 1.5 & sleep 0.4; till B D0004 conc-key-B-0002 0 & wait; } )"
+echo "$OUT" | sed 's/^/    /'
+grep -q "^A [0-9]* f" <<<"$OUT" && grep -q "ALREADY_CONSUMED_TODAY" <<<"$OUT"
+pass "T22 two tills charge the same student at once: the second waits for the lock and gets ALREADY_CONSUMED_TODAY"
+
+OUT="$( { till S1 D0005 conc-retry-0001 1.5 & sleep 0.4; till S2 D0005 conc-retry-0001 0 & wait; } )"
+echo "$OUT" | sed 's/^/    /'
+FIRST="$(sed -n 's/^S1 \([0-9]*\) f$/\1/p' <<<"$OUT")"
+[[ -n "$FIRST" ]] && grep -q "^S2 $FIRST t$" <<<"$OUT"
+[[ "$(psql "$CONC_URL" -X -At -c "SELECT count(*) FROM account_movements WHERE idempotency_key = 'conc-retry-0001'")" == 1 ]]
+pass "T23 the same key from two sessions: the second waits and gets was_duplicate=true; one movement"
+
+section "Rollback guard"
+if dbm rollback >/dev/null 2>&1; then echo "  FAIL T25 rollback succeeded with money records" >&2; exit 1; fi
+pass "T25 dbmate rollback refuses when money records exist"
+
+section "PHPUnit (as comedor_app, inside transactions)"
+export DB_CONNECTION=pgsql
+export DB_URL="$ADMIN_DB_URL"
+php artisan config:clear --ansi >/dev/null
+php artisan test
+pass "T27/T38+ PHPUnit suite (timezone round trip, Money, SchoolTime, SetLocale, DB error codes, translations)"
+
+section "Code style"
+vendor/bin/pint --test
+pass "T28 pint --test"
+
+echo
+echo "All checks passed: $PASSED groups/tests OK on $(psql_admin -At -c 'SHOW server_version')."
