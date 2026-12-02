@@ -104,7 +104,7 @@ class DatabaseErrorTest extends TestCase
 
     public function test_every_code_raised_by_the_schema_has_a_translation(): void
     {
-        $sql = file_get_contents(base_path('db/migrations/20261201000001_base-model.sql'));
+        $sql = implode("\n", array_map('file_get_contents', glob(base_path('db/migrations/*.sql'))));
         preg_match_all("/MESSAGE = '([A-Z_]+)'/", $sql, $m);
         $codes = array_unique($m[1]);
 

@@ -34,4 +34,8 @@ return [
     'CONSUMED_AT_OUT_OF_RANGE' => 'The meal time is outside the accepted range.',
     'REASON_REQUIRED' => 'A reason is required.',
     'INVALID_QUANTITY' => 'Invalid number of meals.',
+    'INVALID_EMAIL' => 'The email address is not valid.',
+    'NAME_REQUIRED' => 'The name is required.',
+    'INVALID_ROLE' => 'That role cannot be assigned in a school.',
+    'ROLE_ALREADY_ASSIGNED' => 'The user already has that role in this school.',
 ];

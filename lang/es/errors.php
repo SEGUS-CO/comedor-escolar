@@ -33,4 +33,8 @@ return [
     'CONSUMED_AT_OUT_OF_RANGE' => 'La hora del almuerzo está fuera del rango aceptado.',
     'REASON_REQUIRED' => 'Se requiere un motivo.',
     'INVALID_QUANTITY' => 'Cantidad de almuerzos no válida.',
+    'INVALID_EMAIL' => 'El correo electrónico no es válido.',
+    'NAME_REQUIRED' => 'El nombre es obligatorio.',
+    'INVALID_ROLE' => 'Ese rol no se puede asignar en un colegio.',
+    'ROLE_ALREADY_ASSIGNED' => 'El usuario ya tiene ese rol en este colegio.',
 ];

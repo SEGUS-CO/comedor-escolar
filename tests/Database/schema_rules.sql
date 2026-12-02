@@ -356,14 +356,31 @@ SELECT pg_temp.pass(pg_temp.rows_updated('UPDATE schools SET name = name || ''''
                     'T56 schools can be updated only in the current context (platform admin included)');
 
 SELECT pg_temp.ctx((SELECT demo FROM ids), (SELECT admin FROM ids));
+-- Users are created only through fn_create_school_user (architect decision 2026-12-02)
+SELECT pg_temp.expect_error(
+    'INSERT INTO users (name, email) VALUES (''Direct'', ''direct@demo.comedor.test'')',
+    '42501', 'T59a the application cannot INSERT users directly');
 DO $$
-DECLARE v_new BIGINT;
+DECLARE v_new BIGINT; v_again BIGINT;
 BEGIN
-    INSERT INTO users (name, email, created_by) VALUES ('New Cashier', 'new.cashier@demo.comedor.test', fn_current_user_id())
-    RETURNING id INTO v_new;
-    PERFORM pg_temp.pass(v_new IS NOT NULL AND EXISTS (SELECT 1 FROM users WHERE id = v_new),
-                         'T59 a school admin can create a user (visible to its creator until it gets a role)');
+    v_new := fn_create_school_user('  New.Cashier@Demo.Comedor.Test ', 'New Cashier', 'cashier');
+    PERFORM pg_temp.pass(EXISTS (SELECT 1 FROM users WHERE id = v_new AND email = 'new.cashier@demo.comedor.test')
+                         AND EXISTS (SELECT 1 FROM user_roles WHERE user_id = v_new AND school_id = fn_current_school_id()
+                                     AND role_id = (SELECT id FROM roles WHERE code = 'cashier')),
+                         'T59b fn_create_school_user creates the user and its first role in the current school');
+    PERFORM pg_temp.expect_error('SELECT fn_create_school_user(''new.cashier@demo.comedor.test'', ''New Cashier'', ''cashier'')',
+                                 'ROLE_ALREADY_ASSIGNED', 'T59c the same role cannot be assigned twice');
+    PERFORM pg_temp.expect_error('SELECT fn_create_school_user(''x@demo.comedor.test'', ''Someone'', ''platform_admin'')',
+                                 'INVALID_ROLE', 'T59d platform roles cannot be granted from a school');
+    PERFORM pg_temp.expect_error('SELECT fn_create_school_user(''not-an-email'', ''Someone'', ''cashier'')',
+                                 'INVALID_EMAIL', 'T59e an invalid email is rejected');
+    v_again := fn_create_school_user('new.cashier@demo.comedor.test', 'New Cashier', 'treasurer');
+    PERFORM pg_temp.pass(v_again = v_new, 'T59f an existing user only receives the new role (no duplicate account)');
 END $$;
+SELECT pg_temp.pass(NOT EXISTS (SELECT 1 FROM users WHERE email = 'staff@other.test')
+                    AND fn_system_user_id() IS NOT NULL
+                    AND (SELECT NOT active AND password IS NULL FROM fn_auth_find_user_by_email('system@comedor-escolar.invalid')),
+                    'T60 users are not visible to their creator any more; the webhook system user exists, inactive, without password');
 
 SELECT pg_temp.ctx(NULL, NULL);
 SELECT pg_temp.pass((SELECT count(*) FROM users) = 0

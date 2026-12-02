@@ -46,9 +46,14 @@ class TranslationsTest extends TestCase
             $text = file_get_contents($view->getPathname());
             $text = preg_replace('/\{\{--.*?--\}\}|\{\{.*?\}\}|\{!!.*?!!\}/s', '', $text);   // Blade echoes/comments
             $text = preg_replace('/<(script|style)\b.*?<\/\1>/is', '', $text);
-            $text = preg_replace('/<[^>]*>/s', '', $text);                               // tags
-            $text = preg_replace('/^\s*@\w+(\(.*\))?\s*$/m', '', $text);                 // directives
-            $this->assertSame('', trim(html_entity_decode($text)), "Hand-written text in {$view->getPathname()}");
+            $text = preg_replace('/@php\b(?!\s*\().*?@endphp/s', '', $text);             // @php ... @endphp blocks
+            // Blade directives with (nested) arguments, e.g. @selected(old('x', $u->x) === $c), then bare ones
+            $text = preg_replace('/@\w+\s*\((?:[^()]|\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\))*\)/s', '', $text);
+            $text = preg_replace('/@\w+/', '', $text);
+            $text = preg_replace('/<(?:[^>"\']|"[^"]*"|\'[^\']*\')*>/s', '', $text);   // tags (quoted attributes may contain ">")
+            // Punctuation and separators (#, ·, —) are fine; any LETTER left outside __() is not.
+            $left = trim(html_entity_decode($text));
+            $this->assertDoesNotMatchRegularExpression('/\p{L}/u', $left, "Hand-written text in {$view->getPathname()}: {$left}");
         }
     }
 }

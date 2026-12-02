@@ -33,6 +33,7 @@ class SetCurrentSchool
             return redirect()->route('login');
         }
 
+        DatabaseContext::setUser((int) $user->id);   // normally set by the auth provider already; idempotent
         DatabaseContext::setAudit($user->email, $request->ip(), $request->userAgent());
 
         $allowed = $user->schoolIds();

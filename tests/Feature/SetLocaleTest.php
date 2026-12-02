@@ -39,11 +39,11 @@ class SetLocaleTest extends TestCase
     public function test_pages_are_rendered_in_the_school_language(): void
     {
         app(CurrentSchool::class)->set(new School(['default_locale' => 'es']));
-        $this->get('/')->assertOk()->assertSee(__('app.tagline', [], 'es'))->assertSee('lang="es"', false);
+        $this->get('/login')->assertOk()->assertSee(__('app.tagline', [], 'es'))->assertSee('lang="es"', false);
     }
 
     public function test_pages_default_to_english(): void
     {
-        $this->get('/')->assertOk()->assertSee(__('app.tagline', [], 'en'))->assertSee('lang="en"', false);
+        $this->get('/login')->assertOk()->assertSee(__('app.tagline', [], 'en'))->assertSee('lang="en"', false);
     }
 }

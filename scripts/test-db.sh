@@ -61,10 +61,10 @@ cleanup
 section "Bootstrap, migrations and seed"
 psql_admin -v db="$DB" -f db/bootstrap/create-roles-and-database.sql >/dev/null
 dbm up >/dev/null
-dbm rollback >/dev/null
+for _ in db/migrations/*.sql; do dbm rollback >/dev/null; done   # every migration, newest first
 [[ "$(psql "$ADMIN_DB_URL" -X -At -c "SELECT count(*) FROM pg_tables WHERE schemaname = 'public' AND tablename <> 'schema_migrations'")" == 0 ]]
 dbm up >/dev/null
-pass "T24 dbmate up -> rollback (empty schema) -> up"
+pass "T24 dbmate up -> rollback of every migration (empty schema) -> up"
 
 psql_admin -v db="$DB" -f db/bootstrap/create-roles-and-database.sql >/dev/null
 psql_as comedor_owner -f db/seeds/demo.sql >/dev/null 2>&1
@@ -106,8 +106,12 @@ FIRST="$(sed -n 's/^S1 \([0-9]*\) f$/\1/p' <<<"$OUT")"
 pass "T23 the same key from two sessions: the second waits and gets was_duplicate=true; one movement"
 
 section "Rollback guard"
-if dbm rollback >/dev/null 2>&1; then echo "  FAIL T25 rollback succeeded with money records" >&2; exit 1; fi
-pass "T25 dbmate rollback refuses when money records exist"
+# Later migrations may roll back; the BASE migration (it holds the ledger) must refuse.
+LATER=$(( $(find db/migrations -name '*.sql' | wc -l) - 1 ))
+for ((i = 0; i < LATER; i++)); do dbm rollback >/dev/null; done
+if dbm rollback >/dev/null 2>&1; then echo "  FAIL T25 rollback of the base migration succeeded with money records" >&2; exit 1; fi
+dbm up >/dev/null   # restore the later migrations for PHPUnit
+pass "T25 dbmate rollback of the base migration refuses when money records exist"
 
 section "PHPUnit (as comedor_app, inside transactions)"
 export DB_CONNECTION=pgsql
