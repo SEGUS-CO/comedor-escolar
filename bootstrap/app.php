@@ -7,6 +7,7 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Middleware\SubstituteBindings;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -17,6 +18,9 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         // Order: clear the database context, (session, auth...), pick the school, then the language.
         $middleware->web(prepend: [ResetDatabaseContext::class], append: [SetCurrentSchool::class, SetLocale::class]);
+        // Route model binding queries tables under RLS: the school context must be set BEFORE it.
+        $middleware->prependToPriorityList(before: SubstituteBindings::class, prepend: SetCurrentSchool::class);
+        $middleware->prependToPriorityList(before: SubstituteBindings::class, prepend: SetLocale::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
