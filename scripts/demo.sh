@@ -46,6 +46,6 @@ echo "  Users: admin@demo.test, tesoreria@demo.test, cajero@demo.test, acudiente
 echo "  POS without a scanner: type DEMO-A001 ... DEMO-A060 and press Enter."
 echo "  Ctrl+C to stop."
 echo
-php artisan serve --host="$HOST" --port="$PORT" &
+php artisan serve --host="$HOST" --port="$PORT" --no-reload &
 pids+=($!)
 wait -n "${pids[@]}"

@@ -48,6 +48,7 @@ Ver **[docs/INSTALL.es.md](docs/INSTALL.es.md)**.
 La documentación técnica está en inglés:
 - [arquitectura](docs/ARCHITECTURE.md);
 - [base de datos](docs/DATABASE.md);
+- [demo de presentación y guion](docs/DEMO.md) (`scripts/demo.sh`);
 - [despliegue a producción](docs/DEPLOY.es.md) (también [en inglés](docs/DEPLOY.md));
 - [resumen de la Fase 0](docs/PHASE0_SUMMARY.md);
 - [cómo contribuir](CONTRIBUTING.md).
