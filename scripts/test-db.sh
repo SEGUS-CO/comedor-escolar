@@ -83,11 +83,14 @@ PASSED=$((PASSED + $(grep -c 'NOTICE:  PASS' <<<"$SQL_OUT")))
 section "Concurrency (separate sessions, committed, on a copy of the test database)"
 psql_admin -c "CREATE DATABASE ${DB}_concurrency TEMPLATE $DB OWNER comedor_owner"
 CONC_URL="$(db_url "${DB}_concurrency")"
+# Looked up as superuser: under RLS the application role sees nothing until the context is set.
+DEMO_ID="$(psql "$CONC_URL" -X -At -c "SELECT id FROM schools WHERE code = 'DEMO'")"
+TILL_ID="$(psql "$CONC_URL" -X -At -c "SELECT id FROM users WHERE email = 'till@demo.comedor.test'")"
 till() {   # till <label> <student_code> <key> <seconds-to-hold-the-transaction>
     PGOPTIONS="-c role=comedor_app" psql "$CONC_URL" -X -q -At \
         -c "BEGIN" \
-        -c "SELECT set_config('app.school_id', (SELECT id FROM schools WHERE code = 'DEMO')::text, true)" \
-        -c "SELECT '$1 ' || movement_id || ' ' || was_duplicate FROM fn_register_meal_consumption((SELECT id FROM students WHERE student_code = '$2'), '$3', NULL)" \
+        -c "SELECT set_config('app.school_id', '$DEMO_ID', true), set_config('app.user_id', '$TILL_ID', true)" \
+        -c "SELECT '$1 ' || movement_id || ' ' || was_duplicate FROM fn_register_meal_consumption((SELECT id FROM students WHERE student_code = '$2'), '$3')" \
         -c "SELECT pg_sleep($4)" -c "COMMIT" 2>&1 | grep -E "^$1 |ERROR" || true
 }
 OUT="$( { till A D0004 conc-key-A-0001 1.5 & sleep 0.4; till B D0004 conc-key-B-0002 0 & wait; } )"

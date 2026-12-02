@@ -46,7 +46,7 @@ class MoneyTest extends TestCase
 
     public function test_default_locale_combines_app_language_with_school_country(): void
     {
-        $this->useSchool('DEMO');            // country CO
+        $this->actAsApplicationRole('DEMO');   // country CO
         app()->setLocale('es');
 
         $this->assertSame('$'.self::NBSP.'12.000', Money::format(1200000, 'COP'));

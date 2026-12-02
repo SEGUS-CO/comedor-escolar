@@ -2,7 +2,7 @@
 -- FICTITIOUS demo data: one made-up school, 20 made-up students.
 -- Any resemblance to real people is coincidental. Emails use the reserved .test domain.
 --
--- Usage (as comedor_owner, after `dbmate up`):
+-- Usage (as comedor_owner, after `dbmate up`; the owner bypasses RLS):
 --   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f db/seeds/demo.sql
 --
 -- IDEMPOTENT: if school DEMO already exists, it does nothing.
@@ -121,10 +121,7 @@ BEGIN
         FROM students s WHERE s.school_id = v_school AND s.last_names = v_student.last_names;
     END LOOP;
 
-    -- Accounts and QR tokens
-    INSERT INTO accounts (school_id, student_id, created_by)
-    SELECT v_school, id, v_admin FROM students WHERE school_id = v_school ORDER BY id;
-
+    -- QR tokens (accounts were created automatically by trg_students_create_account)
     INSERT INTO student_qr_tokens (school_id, student_id, token_hash, token_hint, created_by)
     SELECT v_school, id,
            sha256(convert_to(format('demo-qr-%s', right(student_code, 4)), 'UTF8')),
@@ -132,6 +129,7 @@ BEGIN
     FROM students WHERE school_id = v_school;
 
     -- Top-ups and meals. Varied final balances: several under the threshold (3), one at zero.
+    PERFORM set_config('app.user_id', v_cashier::text, true);
     FOR v_student IN SELECT s.id, right(s.student_code, 4)::int AS n FROM students s WHERE s.school_id = v_school ORDER BY s.id
     LOOP
         SELECT id INTO v_account FROM accounts WHERE student_id = v_student.id;
@@ -141,35 +139,37 @@ BEGIN
                         WHEN v_student.n % 3 = 0 THEN 7            -- ends at 3 (alert)
                         ELSE (v_student.n % 6) END;
 
-        -- One cash top-up at the current price
-        INSERT INTO top_ups (school_id, account_id, channel, quantity_units, unit_price_minor, status,
-                             received_by, created_by)
-        VALUES (v_school, v_account, 'CASH', v_units, 1200000, 'APPROVED', v_cashier, v_cashier)
+        -- A cash top-up (PENDING, price filled in by the trigger), approved through the money function
+        INSERT INTO top_ups (school_id, account_id, channel, quantity_units, received_by, created_by)
+        VALUES (v_school, v_account, 'CASH', v_units, v_cashier, v_cashier)
         RETURNING id INTO v_top_up;
-        INSERT INTO account_movements (school_id, account_id, student_id, movement_type, quantity_units,
-                                       unit_price_minor, balance_after_units, account_sequence, top_up_id,
-                                       idempotency_key, created_by)
-        VALUES (v_school, v_account, v_student.id, 'PURCHASE', v_units, 1200000, 0, 0, v_top_up,
-                format('seed-purchase-%s', v_top_up), v_cashier);
+        PERFORM fn_approve_top_up(v_top_up, format('seed-approve-%s', v_top_up));
 
-        -- Meals on weekdays before today (school's zone), one per day
+        -- HISTORICAL meals on weekdays before today. fn_register_meal_consumption only accepts the last
+        -- 12 hours, so this demo history is inserted directly as the owner; the ledger trigger still
+        -- numbers each row, computes the balance and enforces every rule. The application cannot do this.
         v_day := (now() AT TIME ZONE 'America/Bogota')::date - 1;
         i := 0;
         WHILE i < v_meals LOOP
             IF extract(isodow FROM v_day) < 6 THEN
-                PERFORM fn_register_meal_consumption(v_student.id, format('seed-meal-%s-%s', v_student.id, v_day),
-                                                     v_cashier, (v_day + TIME '12:30') AT TIME ZONE 'America/Bogota');
+                INSERT INTO account_movements (school_id, account_id, student_id, movement_type, quantity_units,
+                                               unit_price_minor, balance_after_units, account_sequence,
+                                               consumed_on, meal_price_id, idempotency_key, created_by)
+                SELECT v_school, v_account, v_student.id, 'CONSUMPTION', -1, p.price_minor, 0, 0,
+                       v_day, p.id, format('seed-meal-%s-%s', v_student.id, v_day), v_cashier
+                FROM fn_meal_price_on(v_school, v_day) p;
                 i := i + 1;
             END IF;
             v_day := v_day - 1;
         END LOOP;
     END LOOP;
+    PERFORM set_config('app.user_id', v_admin::text, true);
 
     -- One meal charged by mistake and reversed (student D0001)
     SELECT m.id INTO v_first FROM account_movements m JOIN students s ON s.id = m.student_id
     WHERE s.student_code = 'D0001' AND m.movement_type = 'CONSUMPTION' ORDER BY m.account_sequence DESC LIMIT 1;
     IF v_first IS NOT NULL THEN
-        PERFORM fn_reverse_movement(v_first, 'Duplicated charge at the till (demo data)', 'seed-reversal-1', v_admin);
+        PERFORM fn_reverse_movement(v_first, 'Duplicated charge at the till (demo data)', 'seed-reversal-1');
     END IF;
 
     RAISE NOTICE 'School DEMO loaded with id %', v_school;

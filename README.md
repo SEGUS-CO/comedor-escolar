@@ -1,5 +1,7 @@
 # Comedor Escolar — prepaid school lunches
 
+[![tests](https://github.com/SEGUS-CO/comedor-escolar/actions/workflows/tests.yml/badge.svg)](https://github.com/SEGUS-CO/comedor-escolar/actions/workflows/tests.yml)
+
 *[Leer en español](README.es.md)*
 
 Free software for schools to manage their students' **prepaid lunches**. Developed by **SEGUS** and released

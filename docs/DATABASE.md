@@ -61,7 +61,7 @@ docker compose down -v      # stop and delete the data
 | Role | Purpose | Privileges |
 |---|---|---|
 | `comedor_owner` | Schema owner; dbmate runs as this role | Owns every table. `BYPASSRLS`, because the `SECURITY DEFINER` functions must see every school |
-| `comedor_app` | Laravel's user (`DB_USERNAME`) | No `BYPASSRLS`: Row Level Security applies. No `DELETE` on business tables, and no `UPDATE`/`DELETE` on `account_movements` or `audit_log` |
+| `comedor_app` | Laravel's user (`DB_USERNAME`) | No `BYPASSRLS`: Row Level Security applies, including on `users`, `user_roles` and `schools`. **Only `SELECT` on `account_movements`** (movements are created by the money functions) and on `accounts` (created by a trigger). No `DELETE` on business tables. Read-only `audit_log` |
 
 **Laravel must never connect as `comedor_owner`**, because that role bypasses the isolation between schools.
 
@@ -138,6 +138,8 @@ automatically. The script is `scripts/test-db.sh`.
 ```bash
 docker compose up -d     # PostgreSQL 18 on 127.0.0.1:55432 (the default target)
 composer test
+# CI (.github/workflows/tests.yml) runs the same command on every push and pull request, against a
+# postgres:18 service container, with TEST_DB_ADMIN_URL=postgres://postgres@127.0.0.1:55432/postgres
 # against another server (it needs a superuser; the database is created and dropped):
 TEST_DB_ADMIN_URL=postgres://postgres@localhost:5432/postgres composer test
 ```
@@ -146,10 +148,10 @@ TEST_DB_ADMIN_URL=postgres://postgres@localhost:5432/postgres composer test
 |---|---|
 | Bootstrap + `dbmate up` → `rollback` on the empty schema → `up` | T24 |
 | Bootstrap and seed run twice (idempotent) | T26 |
-| `tests/Database/schema_rules.sql` as `comedor_app`, in a transaction ending in `ROLLBACK` | T01–T21, T29–T37 |
+| `tests/Database/schema_rules.sql` as `comedor_app` (and as owner for the "any path" checks), in a transaction ending in `ROLLBACK` | T01–T21, T29–T59 |
 | Two real concurrent sessions on a copy of the database | T22, T23 |
 | `dbmate rollback` with money records must refuse | T25 |
-| PHPUnit as `comedor_app`, every test inside a rolled-back transaction | T27 and the Money, SchoolTime, locale, error-code and translation tests |
+| PHPUnit as `comedor_app`, every test inside a rolled-back transaction | T27, login under RLS, and the Money, SchoolTime, locale, error-code and translation tests |
 | `pint --test` | T28 |
 
 **Why a superuser?** The script creates and drops the database, and switches roles with `SET ROLE` /
@@ -164,14 +166,18 @@ them.
 
 | Variable | Use |
 |---|---|
-| `app.school_id` | **Mandatory.** The request's school. Without it, RLS shows and allows nothing on business tables |
-| `app.user_id` | Who made the change (`audit_log.user_id`) |
+| `app.school_id` | **Mandatory.** The request's school. Without it, RLS shows and allows nothing on business tables, and the money functions raise `NO_SCHOOL_CONTEXT` |
+| `app.user_id` | **Mandatory for money functions** (`NO_USER_CONTEXT`). The acting user: `created_by` of every movement, `audit_log.user_id`, and the identity RLS policies. Set by `App\Auth\DatabaseUserProvider` once the user is authenticated |
 | `app.user_login` | The user's login or email (`audit_log.user_login`) |
 | `app.ip_address` | Client IP (`INET`) |
 | `app.user_agent` | Client browser |
 
-They must be set **per transaction** (`set_config(..., true)`) or reset at the start of every request. A reused
-connection must never carry over the previous request's school.
+`App\Support\DatabaseContext` sets them. The `ResetDatabaseContext` middleware clears them at the start of every
+request, so a reused connection never carries over the previous request's school or user.
+
+**Login without context:** `users` is invisible until `app.user_id` is set. Login and password reset resolve the
+email with `fn_auth_find_user_by_email(email)` (`SECURITY DEFINER`), which returns only `id`, the password hash
+and `active`.
 
 ## Business error codes
 
@@ -180,18 +186,24 @@ The message is the code; parameters are JSON in `DETAIL`. `App\Support\DatabaseE
 | SQLSTATE | Code(s) |
 |---|---|
 | `CE000` | `NO_SCHOOL_CONTEXT` |
+| `CE007` | `NO_USER_CONTEXT` |
 | `CE001` | `INSUFFICIENT_BALANCE` `{balance, quantity}` |
 | `CE002` | `ALREADY_CONSUMED_TODAY` `{date}` |
-| `CE003` | `STUDENT_ACCOUNT_NOT_FOUND` `{student_id}`, `MOVEMENT_NOT_FOUND` `{movement_id}` |
+| `CE003` | `STUDENT_ACCOUNT_NOT_FOUND` `{student_id}`, `MOVEMENT_NOT_FOUND` `{movement_id}`, `TOP_UP_NOT_FOUND` `{top_up_id}` |
 | `CE004` | `NO_ACTIVE_PRICE` `{date}` |
 | `CE005` | `INVALID_IDEMPOTENCY_KEY`, `IDEMPOTENCY_KEY_REUSED` |
 | `CE006` | `INVALID_TOKEN` |
 | `CE010` | `IMMUTABLE_RECORD` `{table, operation}`, `ROLLBACK_REFUSED_MONEY_RECORDS_EXIST` |
 | `CE011` | `QR_TOKEN_IMMUTABLE`, `QR_TOKEN_REVOKED_FOREVER` |
-| `CE012` | `REVERSAL_REASON_REQUIRED`, `REVERSAL_ACCOUNT_MISMATCH`, `REVERSAL_OF_REVERSAL`, `REVERSAL_QUANTITY_MISMATCH` `{expected}`, `ALREADY_REVERSED` `{movement_id}` |
+| `CE012` | `REASON_REQUIRED`, `REVERSAL_ACCOUNT_MISMATCH`, `REVERSAL_OF_REVERSAL`, `REVERSAL_QUANTITY_MISMATCH` `{expected}`, `ALREADY_REVERSED` `{movement_id}` |
 | `CE013` | `CURRENCY_MISMATCH` `{table, given, school_currency}` |
 | `CE014` | `CURRENCY_LOCKED` `{school_id, currency}` |
 | `CE015` | `INVALID_TIMEZONE` `{timezone}` |
+| `CE016` | `TOP_UP_NOT_APPROVED` `{top_up_id, status}`, `TOP_UP_MISMATCH` `{top_up_id}` |
+| `CE017` | `INVALID_TOP_UP_TRANSITION` `{from, to}`, `TOP_UP_LOCKED` `{top_up_id, status}`, `TOP_UP_APPROVED_WITHOUT_PURCHASE` `{top_up_id}` |
+| `CE018` | `TOP_UP_PRICE_MISMATCH` `{given, expected}` |
+| `CE019` | `CONSUMED_AT_OUT_OF_RANGE` `{consumed_at, now}` |
+| `CE020` | `INVALID_QUANTITY` `{quantity}` |
 
 ## Reverting Phase 0
 

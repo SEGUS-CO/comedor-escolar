@@ -2,9 +2,11 @@
 
 namespace App\Providers;
 
+use App\Auth\DatabaseUserProvider;
 use App\Database\PostgresConnection;
 use App\Support\CurrentSchool;
 use Illuminate\Database\Connection;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -26,6 +28,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        // Users are under RLS: login resolves them through fn_auth_find_user_by_email.
+        Auth::provider('rls-eloquent', fn ($app, array $config) => new DatabaseUserProvider($app['hash'], $config['model']));
     }
 }

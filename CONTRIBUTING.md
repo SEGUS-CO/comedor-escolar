@@ -33,8 +33,10 @@ To use another PostgreSQL server, pass a superuser URL; the database is created 
 TEST_DB_ADMIN_URL=postgres://postgres@localhost:5432/postgres composer test
 ```
 
-Every pull request must keep `composer test` green, and new rules come with new tests:
-- database rules go in `tests/Database/*.sql`, using the `pg_temp.pass` / `pg_temp.expect_error` helpers;
+CI (`.github/workflows/tests.yml`) runs `composer test` on every push and pull request against PostgreSQL 18.
+Every pull request must keep it green, and new rules come with new tests:
+- database rules go in `tests/Database/*.sql`, using the `pg_temp.pass`, `pg_temp.expect_error`, `pg_temp.ctx` and
+  `pg_temp.rows_updated` helpers;
 - PHP goes in `tests/Feature` or `tests/Unit`.
 
 ## Workflow
@@ -72,6 +74,13 @@ Every pull request must keep `composer test` green, and new rules come with new 
   - explicit `GRANT`s for `comedor_app`;
   - a line in the docs saying whether it is audited and why.
 - **Money:**
+  - movements are created **only** by the `SECURITY DEFINER` money functions (`fn_register_meal_consumption`,
+    `fn_approve_top_up`, `fn_reverse_movement`, `fn_adjust_balance`, `fn_refund`). `comedor_app` has no
+    `INSERT` on `account_movements`; never grant it;
+  - a new `SECURITY DEFINER` function must use `SET search_path`, require the context (`fn_require_school_id()`,
+    `fn_require_user_id()`) and filter explicitly by the current school, because the owner bypasses RLS;
+  - the database guarantees money consistency, the application checks permissions **before** calling a money
+    function;
   - `BIGINT` in minor units, with the suffix `_minor` and a `currency_code`. Never `FLOAT`, `NUMERIC` or `MONEY`;
   - show and read amounts **only** through `App\Support\Money`.
 - **Dates:** show them **only** through `App\Support\SchoolTime`.

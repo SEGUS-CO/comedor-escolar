@@ -1,5 +1,7 @@
 # Comedor Escolar: almuerzos escolares prepagados
 
+[![tests](https://github.com/SEGUS-CO/comedor-escolar/actions/workflows/tests.yml/badge.svg)](https://github.com/SEGUS-CO/comedor-escolar/actions/workflows/tests.yml)
+
 *[Read in English](README.md)*
 
 Software libre para que los colegios gestionen los **almuerzos prepagados** de sus alumnos. Lo desarrolla

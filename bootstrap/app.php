@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\ResetDatabaseContext;
 use App\Http\Middleware\SetLocale;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -13,8 +14,9 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        // Phase 1: the tenant middleware (CurrentSchool + app.school_id) goes BEFORE SetLocale.
-        $middleware->web(append: [SetLocale::class]);
+        // Clear the database context first; Phase 1: the tenant middleware (CurrentSchool +
+        // app.school_id) goes between these two, BEFORE SetLocale.
+        $middleware->web(prepend: [ResetDatabaseContext::class], append: [SetLocale::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

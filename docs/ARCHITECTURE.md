@@ -51,32 +51,57 @@ The base technical conventions come from SEGUS's reference project: the stack, n
   tables use `FOREIGN KEY (school_id, x_id)`. Postgres therefore cannot link, say, a student of one school with a
   guardian of another, even without RLS.
 
-**Tables with RLS:**
+**Business tables with RLS** (policy `school_id = fn_current_school_id()`):
 - `students`, `guardians`, `student_guardians`, `student_qr_tokens`;
 - `meal_prices`, `accounts`, `account_movements`, `top_ups`;
 - `gateway_payments`, `gateway_events`, `audit_log`.
+
+**Identity tables with RLS** (Phase 0.1). `app.user_id` is the acting user.
+
+| Table | Visible | Writable |
+|---|---|---|
+| `users` | Myself; users holding an active role in the current school; users I created (`created_by`), so I can give them their first role | Same rows |
+| `user_roles` | Roles in the current school, plus my own roles. A platform role is therefore visible only to its own user | Only within the current school. Platform roles are granted by a database administrator |
+| `schools` | The current school; schools where I hold a role; **all** schools for a platform admin, so they can pick one | Only the current school (`UPDATE`). Only platform admins create schools |
+
+The policies call small `SECURITY DEFINER` helpers (`fn_user_in_current_school`,
+`fn_current_user_has_school_role`, `fn_current_user_is_platform_admin`). They read `user_roles` without depending
+on its own RLS, which also avoids recursion between policies.
+
+**Login and password reset happen before any context exists**, when `users` is invisible:
+- `fn_auth_find_user_by_email(email)` (`SECURITY DEFINER`) returns **only** `id`, the password hash and `active`.
+- `App\Auth\DatabaseUserProvider` (auth driver `rls-eloquent`) uses it, verifies the password, then sets
+  `app.user_id` and loads the full row.
+- When the session already identifies the user, `retrieveById` sets `app.user_id` first.
+- The `ResetDatabaseContext` middleware clears the context at the start of every request.
 
 **Tables without RLS, on purpose:**
 
 | Table | Why |
 |---|---|
-| `schools` | It is the tenant registry; it has to be read to choose a school |
-| `users` | Global identity: a guardian with children in two schools has one account |
 | `roles`, `permissions`, `role_permissions` | Global catalogs |
 | `currencies`, `document_types` | Global reference catalogs |
-| `user_roles` | Read at login, **before** the school is known. It has `school_id`, and the application filters by user |
 | Laravel's internal tables | Sessions, cache and queues |
 
-**`SECURITY DEFINER` functions:** there are few of them, they are narrow, and they run as `comedor_owner`, which
-has `BYPASSRLS`.
-- `fn_audit_log()`: writes to `audit_log` even when the audited table is global.
-- `fn_gateway_payment_school(gateway, reference)`: tells a webhook which school a payment belongs to (§8).
-- `fn_school_has_money_records(school_id)`: backs the currency lock (§5). Its answer must not depend on the
-  caller's RLS context.
+**`SECURITY DEFINER` functions** run as `comedor_owner`, which has `BYPASSRLS`. Each one therefore **filters
+explicitly** by `fn_current_school_id()`, because RLS no longer does it for them.
+- **The money functions (§3):** `fn_register_meal_consumption`, `fn_approve_top_up`, `fn_reverse_movement`,
+  `fn_adjust_balance`, `fn_refund`.
+- **The identity helpers and `fn_auth_find_user_by_email`** (above).
+- **Triggers:** `fn_students_create_account()`, `fn_top_ups_state_machine()`, `fn_check_school_currency()`.
+- **`fn_audit_log()`:** writes to `audit_log` even when the audited table is global.
+- **`fn_gateway_payment_school(gateway, reference)`:** tells a webhook which school a payment belongs to (§8).
+- **`fn_school_has_money_records(school_id)`:** backs the currency lock (§5).
 
-**Platform admins also work inside one school at a time:** they pick the school and the application sets
-`app.school_id`. Cross-school reporting is out of scope for Phase 0. When it is needed, it will go through a
-read-only role with `BYPASSRLS` or through aggregate views.
+**Platform admins:**
+- **`comedor_app` never gets `BYPASSRLS`, not even for them.** A platform admin works inside one school at a time,
+  like everyone else:
+  1. they list the schools (the `schools` policy shows them all);
+  2. they pick the school they administer;
+  3. the tenant middleware sets `app.school_id` to it.
+- **From then on they see and change only that school.** `Gate::before` gives them every permission inside it.
+- **Cross-school reporting** is out of scope. When it is needed, it will go through a separate read-only role or
+  aggregate views, never through `comedor_app`.
 
 ## 3. Balance in meal units and an immutable ledger
 
@@ -84,11 +109,40 @@ read-only role with `BYPASSRLS` or through aggregate views.
 - If a guardian paid for 20 meals at 12,000 each, the student has 20 meals, even if the price rises to 13,000.
 - The school never deals with fractional balances ("4,000 left").
 
+**Who guarantees what:**
+- **The database guarantees money consistency:** ledger, balances, top-up states, currencies and isolation between
+  schools. No bug or forgotten check in the application can break them.
+- **The application guarantees authorization:** whether this user may do this. It checks the permission
+  (`movements.adjust`, `movements.reverse`, `top_ups.approve`, `top_ups.override_price`...) **before** calling a
+  money function. The database does not know permissions.
+
 **The ledger (`account_movements`):**
+- **No movement without a function (Phase 0.1).** `comedor_app` has **no `INSERT`** on `account_movements`.
+  Movements are created only by these `SECURITY DEFINER` functions:
+
+  | Function | Movement | Permission checked by the app |
+  |---|---|---|
+  | `fn_register_meal_consumption(student_id, key, consumed_at)` | `CONSUMPTION` | `pos.register_meal` |
+  | `fn_approve_top_up(top_up_id, key)` | `PURCHASE` | `top_ups.approve` |
+  | `fn_reverse_movement(movement_id, reason, key)` | `REVERSAL` | `movements.reverse` |
+  | `fn_adjust_balance(student_id, quantity, reason, key)` | `ADJUSTMENT` (quantity ≠ 0) | `movements.adjust` |
+  | `fn_refund(student_id, quantity, reason, key)` | `REFUND` (quantity > 0 meals out) | `movements.adjust` |
+
+  - **Every function:**
+    - requires a school context (`NO_SCHOOL_CONTEXT`) **and** a user context (`NO_USER_CONTEXT`);
+    - filters explicitly by the current school;
+    - takes the acting user from `app.user_id`. There is no user parameter that could be spoofed;
+    - is idempotent: the same key returns the original movement with `was_duplicate = true`.
+  - **Value of one meal:**
+    - an adjustment is valued at today's price;
+    - a refund at the latest purchase price of that account, which is what the guardian paid, falling back to
+      today's price.
 - **It is append-only.** A trigger rejects `UPDATE`, `DELETE` and `TRUNCATE`, even for the table owner, with the
-  code `IMMUTABLE_RECORD`. `comedor_app` does not even have those privileges.
+  code `IMMUTABLE_RECORD`.
   - Mistakes are corrected with new movements: `REVERSAL` undoes an earlier one, `ADJUSTMENT` corrects with a
     reason.
+- **Accounts are created automatically** by an `AFTER INSERT` trigger on `students`. The application cannot insert
+  accounts.
 - **Each movement stores:**
   - `quantity_units`: signed, positive in and negative out;
   - `currency_code` + `unit_price_minor`: the value of **one** meal at that moment (§5);
@@ -100,7 +154,7 @@ read-only role with `BYPASSRLS` or through aggregate views.
 
 | Type | Quantity | Requires |
 |---|---|---|
-| `PURCHASE` | > 0 | `top_up_id`: the top-up that created it. A top-up is credited once (unique index) |
+| `PURCHASE` | > 0 | `top_up_id`. The top-up must be `APPROVED`, with the same account, quantity, unit price and currency (`TOP_UP_NOT_APPROVED` / `TOP_UP_MISMATCH`, checked by the insert trigger on **any** path). A top-up is credited once |
 | `CONSUMPTION` | exactly −1 | `consumed_on` and `meal_price_id`. One per student per day (§4) |
 | `ADJUSTMENT` | ≠ 0 | `reason` |
 | `REVERSAL` | the opposite of the original | `reverses_movement_id` and `reason`. A movement is reversed once; a reversal is never reversed |
@@ -109,8 +163,9 @@ read-only role with `BYPASSRLS` or through aggregate views.
 **Where the balance lives:** in the latest movement (`balance_after_units`), never in a column of `accounts`. The
 balance is never edited: only rows are added.
 - **A `BEFORE INSERT` trigger builds every movement.** It locks the account (`SELECT ... FOR UPDATE`), reads the
-  last movement, sets `account_sequence + 1` and computes the balance. **It ignores whatever the application sends**
-  in those two columns, so no insertion path can break the balance chain.
+  last movement, sets `account_sequence + 1` and computes the balance. **It ignores whatever the caller sends** in
+  those two columns, so no insertion path, including the owner's console, can break the balance chain. It also
+  checks a `PURCHASE` against its top-up.
 - **`CHECK (balance_after_units >= 0)`** forbids a negative balance.
 - **The `v_account_balances` view** gives the current balance of each account and the `is_low_balance` flag. It is
   `security_invoker`, so it honours RLS.
@@ -126,8 +181,14 @@ and commit in the other. Ordering by `id` would make one of them compute the bal
 
 **The day is computed in the school's time zone** (`schools.timezone`), not in UTC.
 
-**`fn_register_meal_consumption(student_id, idempotency_key, user_id, consumed_at)`**, step by step:
-1. Requires a school context. If there is none, it raises `NO_SCHOOL_CONTEXT`.
+**`fn_register_meal_consumption(student_id, idempotency_key, consumed_at = now())`**, step by step:
+1. Requires a school and a user context (`NO_SCHOOL_CONTEXT`, `NO_USER_CONTEXT`).
+   - `consumed_at` must lie within **[now − 12 hours, now + 2 minutes]**. Otherwise it raises
+     `CONSUMED_AT_OUT_OF_RANGE`.
+   - The 2 minutes absorb clock skew between the POS and the server. The 12 hours let a till that lost connection
+     during lunch send that day's meals afterwards.
+   - **Phase 4 (offline POS) will widen this with an explicit synchronisation mechanism:** batches recorded
+     offline, signed by the device and with their own audit trail. Relaxing this check is not the way.
 2. Locks the student's account with `SELECT ... FOR UPDATE`. Two tills scanning the same student at the same time
    are served one after the other.
 3. **Idempotency:** if the key exists and belongs to a consumption of the same student, it returns that movement
@@ -138,7 +199,7 @@ and commit in the other. Ordering by `id` would make one of them compute the bal
 6. Takes the meal price in force that day. If there is none, `NO_ACTIVE_PRICE`.
 7. Inserts the `CONSUMPTION`; the trigger computes the balance.
 
-It is `SECURITY INVOKER`: it runs with the cashier's privileges and RLS, so it cannot charge a student of another
+It is `SECURITY DEFINER` and filters every query by the current school, so it cannot charge a student of another
 school (`STUDENT_ACCOUNT_NOT_FOUND`).
 
 **The client generates the idempotency key:** the POS creates one UUID per charge attempt and resends it on a
@@ -250,6 +311,30 @@ know any gateway's details.
 **First gateway: Wompi (`WompiGateway`). Wompi only processes COP.** The database enforces it too, with
 `chk_gateway_payments_wompi_currency`. Schools in other currencies need another adapter.
 
+**Top-up state machine (trigger `fn_top_ups_state_machine`, Phase 0.1):**
+
+```
+            ┌──────────► APPROVED ──(only after its PURCHASE was reversed)──► VOIDED
+ PENDING ───┼──────────► REJECTED
+            └──────────► VOIDED
+```
+
+- **Every top-up is inserted as `PENDING`.** Any other status on insert raises `INVALID_TOP_UP_TRANSITION`.
+- **Price:** `unit_price_minor` must be the meal price in force **today in the school's time zone**. If it is
+  omitted, the trigger fills it in; if it differs, `TOP_UP_PRICE_MISMATCH`.
+  - **Exception:** a user with the permission `top_ups.override_price` may set another price. The application
+    checks that permission and sets `price_overridden = true`; the database then only requires the price to be
+    > 0 and keeps the flag for audit.
+- **Transitions:** any other transition raises `INVALID_TOP_UP_TRANSITION`.
+- **Outside `PENDING`, a top-up is locked:** `account_id`, `quantity_units`, `unit_price_minor`,
+  `price_overridden`, `currency_code` and `channel` cannot change (`TOP_UP_LOCKED`).
+- **`fn_approve_top_up(top_up_id, key)`** does the transition and creates the `PURCHASE` in the same transaction.
+  - It is idempotent: the same key, or approving an already approved top-up, returns the existing `PURCHASE`.
+  - **Approving by a plain `UPDATE` cannot commit:** a deferred constraint trigger raises
+    `TOP_UP_APPROVED_WITHOUT_PURCHASE` at `COMMIT`.
+- **Voiding an approved top-up** is a two-step operation that leaves a trail: `fn_reverse_movement` on its
+  `PURCHASE`, then `UPDATE status = 'VOIDED'`.
+
 **Online top-up flow:**
 1. The guardian picks N meals. The system creates:
    - `top_ups` (`PENDING`, `GATEWAY`);
@@ -260,9 +345,10 @@ know any gateway's details.
    2. resolves the school with `fn_gateway_payment_school(gateway, reference)` and sets `app.school_id`;
    3. inserts into `gateway_events` with `ON CONFLICT (gateway_code, event_id) DO NOTHING`. **If the event
       already existed, it answers 200 and stops**: this is the idempotency;
-   4. if the payment was approved and the amount and currency match, in **one transaction**: `gateway_payments`
-      becomes `APPROVED`, `top_ups` becomes `APPROVED`, and the `PURCHASE` is created with the key
-      `<gateway>:<transaction_id>`;
+   4. if the payment was approved and the amount and currency match, in **one transaction**:
+      - `gateway_payments` becomes `APPROVED`;
+      - the webhook sets `app.user_id` to a dedicated system user and calls
+        `fn_approve_top_up(top_up_id, '<gateway>:<transaction_id>')`;
    5. marks the event as processed (`processed_at`).
 3. **Three independent defences prevent double crediting:**
    - the event is unique;
@@ -287,6 +373,8 @@ because it has no school.
 - **The code asks for permissions** (`pos.register_meal`, `settings.regional`), never for roles. The only exception
   is `Gate::before` for `platform_admin`.
 - **Passwords never go into SQL**: accounts are created with a NULL `password`.
+- **Top-up permissions:** `top_ups.approve` (credits the meals; cashiers have it, for cash) and
+  `top_ups.override_price` (sets a non-standard price; school admins only).
 
 ## 10. QR identification with an opaque, revocable token
 
@@ -349,8 +437,11 @@ consent.
 
 ## 15. Pending (outside Phase 0)
 
-- Tenant middleware: sets `CurrentSchool` and `app.school_id`, `app.user_id`, `app.user_login`, `app.ip_address`
-  and `app.user_agent` per request, resets them afterwards, and runs **before** `SetLocale`.
+- Tenant middleware: sets `CurrentSchool`, `app.school_id`, `app.user_login`, `app.ip_address` and
+  `app.user_agent` per request, after `ResetDatabaseContext` and **before** `SetLocale`. `app.user_id` is
+  already set by the auth provider.
+- A system user for webhooks (`app.user_id` when a gateway approves a top-up).
+- Phase 4: offline POS with an explicit synchronisation mechanism (see §4, `CONSUMED_AT_OUT_OF_RANGE`).
 - Services: consumption, top-up, reversal, QR and payments; the rest of `PaymentGateway`.
 - An artisan command to set passwords (asked for hidden).
 - Login (Breeze, adapted), POS, PWA portal, administration panel and the regional settings screen.

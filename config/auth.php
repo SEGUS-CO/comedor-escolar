@@ -63,7 +63,8 @@ return [
 
     'providers' => [
         'users' => [
-            'driver' => 'eloquent',
+            // RLS-aware Eloquent provider (App\Auth\DatabaseUserProvider, registered in AppServiceProvider)
+            'driver' => 'rls-eloquent',
             'model' => env('AUTH_MODEL', User::class),
         ],
 
