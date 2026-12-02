@@ -64,7 +64,7 @@ Route::middleware('auth')->group(function () {
 
     // Reports
     Route::get('/reports', [ReportController::class, 'index'])->middleware('can:reports.view')->name('reports.index');
-    Route::get('/reports/export', [ReportController::class, 'export'])->middleware('can:reports.view')->name('reports.export');
+    Route::get('/reports/export', [ReportController::class, 'export'])->middleware('can:reports.export')->name('reports.export');
 
     // Settings
     Route::prefix('settings')->name('settings.')->group(function () {
@@ -73,6 +73,8 @@ Route::middleware('auth')->group(function () {
         Route::put('/regional', [SettingsController::class, 'updateRegional'])->middleware('can:settings.regional')->name('regional.update');
         Route::get('/prices', [SettingsController::class, 'prices'])->middleware('can:prices.manage')->name('prices');
         Route::post('/prices', [SettingsController::class, 'storePrice'])->middleware('can:prices.manage')->name('prices.store');
+        Route::get('/payments', [SettingsController::class, 'payments'])->middleware('can:schools.manage')->name('payments');
+        Route::put('/payments', [SettingsController::class, 'updatePayments'])->middleware('can:schools.manage')->name('payments.update');
         Route::get('/users', [SettingsController::class, 'users'])->middleware('can:users.manage')->name('users');
         Route::post('/users', [SettingsController::class, 'storeUser'])->middleware('can:users.manage')->name('users.store');
         Route::delete('/users/roles/{userRole}', [SettingsController::class, 'revokeRole'])->whereNumber('userRole')->middleware('can:users.manage')->name('users.revoke');
@@ -85,7 +87,10 @@ Route::middleware('auth')->group(function () {
         Route::get('/students', [TopUpController::class, 'students'])->middleware('can:top_ups.cash')->name('students');
         Route::get('/quote', [TopUpController::class, 'quote'])->middleware('can:top_ups.cash')->name('quote');
         Route::post('/', [TopUpController::class, 'store'])->middleware('can:top_ups.cash')->name('store');
+        Route::get('/transfers', [TopUpController::class, 'transfers'])->middleware('can:top_ups.verify_transfers')->name('transfers');
         Route::post('/{topUp}/approve', [TopUpController::class, 'approve'])->middleware('can:top_ups.approve')->name('approve');
+        Route::post('/{topUp}/reject', [TopUpController::class, 'reject'])->middleware('can:top_ups.verify_transfers')->name('reject');
+        Route::get('/{topUp}/transfer-receipt', [TopUpController::class, 'transferReceipt'])->middleware('can:top_ups.verify_transfers')->name('transfer-receipt');
         Route::get('/{topUp}/receipt', [TopUpController::class, 'receipt'])->middleware('can:top_ups.view')->name('receipt');
         Route::get('/{topUp}/receipt.pdf', [TopUpController::class, 'receiptPdf'])->middleware('can:top_ups.view')->name('receipt.pdf');
     });

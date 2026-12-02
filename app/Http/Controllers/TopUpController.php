@@ -7,6 +7,7 @@ use App\Models\Student;
 use App\Models\TopUp;
 use App\Services\Pos\MealService;
 use App\Services\TopUps\TopUpService;
+use App\Services\TopUps\TopUpShortcuts;
 use App\Support\CurrentSchool;
 use App\Support\DatabaseError;
 use App\Support\Money;
@@ -18,9 +19,12 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /** Treasury: cash and transfer top-ups, approval and receipts. */
 class TopUpController extends Controller
@@ -51,7 +55,7 @@ class TopUpController extends Controller
         return view('top-ups.create', [
             'student' => $student,
             'price' => $this->currentPrice(),
-            'shortcuts' => config('comedor.top_up_shortcuts'),
+            'shortcuts' => TopUpShortcuts::forSchool(app(CurrentSchool::class)->get(), SchoolTime::today()),
             'formKey' => (string) Str::uuid(),
         ]);
     }
@@ -77,9 +81,12 @@ class TopUpController extends Controller
             'student_id' => ['required', 'integer'],
             'quantity' => ['required', 'integer', 'min:1', 'max:1000'],
             'channel' => ['required', Rule::in(['CASH', 'TRANSFER'])],
+            'transfer_reference' => ['nullable', 'required_if:channel,TRANSFER', 'prohibited_unless:channel,TRANSFER', 'string', 'min:3', 'max:60'],
+            'receipt' => ['nullable', 'prohibited_unless:channel,TRANSFER', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:5120'],
             'notes' => ['nullable', 'string', 'max:300'],
             'form_key' => ['required', 'uuid'],
-        ], [], ['student_id' => __('top_ups.fields.student'), 'quantity' => __('top_ups.fields.quantity')]);
+        ], [], ['student_id' => __('top_ups.fields.student'), 'quantity' => __('top_ups.fields.quantity'),
+            'transfer_reference' => __('top_ups.transfer.reference'), 'receipt' => __('top_ups.transfer.receipt')]);
 
         // A double click on "Register" must not create two top-ups.
         $cacheKey = 'top-up-form:'.app(CurrentSchool::class)->id().':'.$data['form_key'];
@@ -89,25 +96,68 @@ class TopUpController extends Controller
 
         $student = Student::query()->findOrFail($data['student_id']);
         try {
-            $topUp = $this->topUps->createAtTreasury($student, (int) $data['quantity'], $data['channel'], $data['notes'] ?? null);
+            $topUp = $this->topUps->createAtTreasury($student, (int) $data['quantity'], $data['channel'], $data['notes'] ?? null,
+                $data['transfer_reference'] ?? null, $request->file('receipt'));
         } catch (QueryException $e) {
             return back()->withInput()->with('error_message', DatabaseError::message($e) ?? throw $e);
         }
         Cache::put($cacheKey, $topUp->id, now()->addHours(2));
 
-        return redirect()->route('top-ups.receipt', $topUp)->with('status_message',
-            __($topUp->status === 'APPROVED' ? 'top_ups.approved' : 'top_ups.pending'));
+        return redirect()->route('top-ups.receipt', $topUp)->with('status_message', __(match (true) {
+            $topUp->status === 'APPROVED' => 'top_ups.approved',
+            $topUp->channel === 'TRANSFER' => 'top_ups.transfer.pending',
+            default => 'top_ups.pending',
+        }));
     }
 
     public function approve(TopUp $topUp): RedirectResponse
     {
+        // A transfer is approved only by someone who checked it against the bank.
+        abort_if($topUp->channel === 'TRANSFER' && Gate::denies('top_ups.verify_transfers'), 403);
         try {
             $this->topUps->approve($topUp);
         } catch (QueryException $e) {
             return back()->with('error_message', DatabaseError::message($e) ?? throw $e);
         }
 
-        return redirect()->route('top-ups.receipt', $topUp)->with('status_message', __('top_ups.approved'));
+        $to = $topUp->channel === 'TRANSFER' ? redirect()->route('top-ups.transfers') : redirect()->route('top-ups.receipt', $topUp);
+
+        return $to->with('status_message', __('top_ups.approved'));
+    }
+
+    /** "Transfers to verify": PENDING bank transfers, oldest first. */
+    public function transfers(): View
+    {
+        $topUps = TopUp::query()
+            ->join('accounts', 'accounts.id', '=', 'top_ups.account_id')
+            ->join('students', 'students.id', '=', 'accounts.student_id')
+            ->select('top_ups.*', 'students.first_names', 'students.last_names', 'students.grade_name', 'students.student_code')
+            ->where('top_ups.channel', 'TRANSFER')->where('top_ups.status', 'PENDING')
+            ->orderBy('top_ups.created_at')->get();
+
+        return view('top-ups.transfers', ['topUps' => $topUps]);
+    }
+
+    public function reject(Request $request, TopUp $topUp): RedirectResponse
+    {
+        abort_unless($topUp->channel === 'TRANSFER', 404);
+        $reason = $request->validate(['rejection_reason' => ['required', 'string', 'min:5', 'max:300']], [],
+            ['rejection_reason' => __('top_ups.transfer.rejection_reason')])['rejection_reason'];
+        try {
+            $this->topUps->reject($topUp, $reason);
+        } catch (QueryException $e) {
+            return back()->with('error_message', DatabaseError::message($e) ?? throw $e);
+        }
+
+        return redirect()->route('top-ups.transfers')->with('status_message', __('top_ups.transfer.rejected'));
+    }
+
+    /** The proof of transfer, from the private disk. */
+    public function transferReceipt(TopUp $topUp): StreamedResponse
+    {
+        abort_unless($topUp->receipt_path && Storage::disk('local')->exists($topUp->receipt_path), 404);
+
+        return Storage::disk('local')->response($topUp->receipt_path, null, ['Cache-Control' => 'private, no-store']);
     }
 
     public function receipt(TopUp $topUp): View

@@ -2,7 +2,11 @@
     <x-slot name="header">
         <h1 class="font-semibold text-xl text-gray-800">{{ __('top_ups.receipt') }} #{{ $number }}</h1>
         <div class="flex gap-2 print:hidden">
-            @if ($topUp->status === 'PENDING')
+            @if ($topUp->status === 'PENDING' && $topUp->channel === 'TRANSFER')
+                @can('top_ups.verify_transfers')
+                    <a href="{{ route('top-ups.transfers') }}" class="rounded-md bg-amber-600 px-4 py-2 text-sm font-semibold text-white">{{ __('top_ups.transfer.title') }}</a>
+                @endcan
+            @elseif ($topUp->status === 'PENDING')
                 @can('top_ups.approve')
                     <form method="POST" action="{{ route('top-ups.approve', $topUp) }}">@csrf
                         <button class="rounded-md bg-emerald-700 px-4 py-2 text-sm font-semibold text-white">{{ __('top_ups.approve') }}</button></form>

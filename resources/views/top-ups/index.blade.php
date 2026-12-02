@@ -1,7 +1,10 @@
 <x-app-layout :title="__('nav.top_ups')">
     <x-slot name="header">
         <h1 class="font-semibold text-xl text-gray-800">{{ __('nav.top_ups') }}</h1>
+        <div class="flex gap-2">
+        @can('top_ups.verify_transfers')<a href="{{ route('top-ups.transfers') }}" class="rounded-md bg-white border border-amber-300 px-4 py-2 text-sm text-amber-800">{{ __('top_ups.transfer.title') }}</a>@endcan
         @can('top_ups.cash')<a href="{{ route('top-ups.create') }}" class="rounded-md bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-600">{{ __('top_ups.new') }}</a>@endcan
+        </div>
     </x-slot>
     <form method="GET" class="mb-4 flex flex-wrap gap-3 bg-white p-4 rounded-lg shadow-sm">
         <select name="status" aria-label="{{ __('top_ups.fields.status') }}" class="rounded-md border-gray-300">

@@ -9,7 +9,7 @@
         <div><label for="to" class="block text-sm font-medium text-gray-700">{{ __('reports.to') }}</label><input id="to" type="date" name="to" value="{{ $to }}" class="mt-1 w-full rounded-md border-gray-300"></div>
         <div class="flex gap-2">
             <button class="rounded-md bg-gray-800 px-4 py-2 text-sm text-white">{{ __('reports.show') }}</button>
-            <a href="{{ route('reports.export', ['type' => $type, 'from' => $from, 'to' => $to]) }}" class="rounded-md bg-emerald-700 px-4 py-2 text-sm font-semibold text-white">{{ __('reports.excel') }}</a>
+            @can('reports.export')<a href="{{ route('reports.export', ['type' => $type, 'from' => $from, 'to' => $to]) }}" class="rounded-md bg-emerald-700 px-4 py-2 text-sm font-semibold text-white">{{ __('reports.excel') }}</a>@endcan
         </div>
     </form>
     <p class="mb-2 text-sm text-gray-600">{{ trans_choice('reports.rows', count($report['rows']), ['count' => count($report['rows'])]) }}@if (count($report['rows']) > count($preview)) · {{ __('reports.preview_note', ['count' => count($preview)]) }}@endif</p>
