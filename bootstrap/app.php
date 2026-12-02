@@ -18,6 +18,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         // Order: clear the database context, (session, auth...), pick the school, then the language.
         $middleware->web(prepend: [ResetDatabaseContext::class], append: [SetCurrentSchool::class, SetLocale::class]);
+        $middleware->validateCsrfTokens(except: ['webhooks/*']);   // signed by the gateway instead
         // Route model binding queries tables under RLS: the school context must be set BEFORE it.
         $middleware->prependToPriorityList(before: SubstituteBindings::class, prepend: SetCurrentSchool::class);
         $middleware->prependToPriorityList(before: SubstituteBindings::class, prepend: SetLocale::class);

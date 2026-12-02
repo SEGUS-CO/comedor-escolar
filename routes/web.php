@@ -3,6 +3,9 @@
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\LocaleController;
+use App\Http\Controllers\Payments\DemoCheckoutController;
+use App\Http\Controllers\Payments\WebhookController;
+use App\Http\Controllers\Portal\PortalController;
 use App\Http\Controllers\PosController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\QrController;
@@ -13,6 +16,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/', fn () => redirect()->route(auth()->check() ? 'home' : 'login'));
 Route::post('/locale', LocaleController::class)->name('locale');
+Route::post('/webhooks/{gateway}', WebhookController::class)->name('webhooks');
 
 Route::middleware('auth')->group(function () {
     Route::get('/home', HomeController::class)->name('home');
@@ -59,6 +63,22 @@ Route::middleware('auth')->group(function () {
         Route::get('/{topUp}/receipt', [TopUpController::class, 'receipt'])->middleware('can:top_ups.view')->name('receipt');
         Route::get('/{topUp}/receipt.pdf', [TopUpController::class, 'receiptPdf'])->middleware('can:top_ups.view')->name('receipt.pdf');
     });
+});
+
+Route::middleware('auth')->group(function () {
+    // Guardian portal
+    Route::prefix('portal')->name('portal.')->middleware('can:guardian_portal.access')->group(function () {
+        Route::get('/', [PortalController::class, 'index'])->name('index');
+        Route::get('/payments/{reference}', [PortalController::class, 'payment'])->name('payment');
+        Route::get('/students/{student}', [PortalController::class, 'student'])->whereNumber('student')->name('student');
+        Route::get('/students/{student}/buy', [PortalController::class, 'buy'])->whereNumber('student')->name('buy');
+        Route::get('/students/{student}/quote', [PortalController::class, 'quote'])->whereNumber('student')->name('quote');
+        Route::post('/students/{student}/buy', [PortalController::class, 'pay'])->whereNumber('student')->name('pay');
+    });
+
+    // Simulated gateway checkout (PAYMENT_GATEWAY=demo)
+    Route::get('/pay/demo/{reference}', [DemoCheckoutController::class, 'show'])->name('payments.demo.show');
+    Route::post('/pay/demo/{reference}', [DemoCheckoutController::class, 'decide'])->name('payments.demo.decide');
 });
 
 require __DIR__.'/auth.php';
