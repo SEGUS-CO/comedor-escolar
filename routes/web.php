@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AdjustmentController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\LocaleController;
@@ -9,8 +10,11 @@ use App\Http\Controllers\Portal\PortalController;
 use App\Http\Controllers\PosController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\QrController;
+use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SchoolSwitchController;
+use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\StudentController;
+use App\Http\Controllers\StudentImportController;
 use App\Http\Controllers\TopUpController;
 use Illuminate\Support\Facades\Route;
 
@@ -41,9 +45,13 @@ Route::middleware('auth')->group(function () {
         Route::get('/', [StudentController::class, 'index'])->middleware('can:students.view')->name('index');
         Route::get('/create', [StudentController::class, 'create'])->middleware('can:students.manage')->name('create');
         Route::post('/', [StudentController::class, 'store'])->middleware('can:students.manage')->name('store');
+        Route::get('/import', [StudentImportController::class, 'create'])->middleware('can:students.manage')->name('import');
+        Route::post('/import/preview', [StudentImportController::class, 'preview'])->middleware('can:students.manage')->name('import.preview');
+        Route::post('/import', [StudentImportController::class, 'store'])->middleware('can:students.manage')->name('import.store');
         Route::get('/{student}', [StudentController::class, 'show'])->middleware('can:students.view')->name('show');
         Route::get('/{student}/edit', [StudentController::class, 'edit'])->middleware('can:students.manage')->name('edit');
         Route::put('/{student}', [StudentController::class, 'update'])->middleware('can:students.manage')->name('update');
+        Route::post('/{student}/adjustments', [AdjustmentController::class, 'store'])->middleware('can:movements.adjust')->name('adjustments.store');
         Route::post('/{student}/qr', [QrController::class, 'issue'])->middleware('can:qr_tokens.manage')->name('qr.issue');
         Route::delete('/{student}/qr', [QrController::class, 'revoke'])->middleware('can:qr_tokens.manage')->name('qr.revoke');
     });
@@ -51,6 +59,22 @@ Route::middleware('auth')->group(function () {
     // QR stickers
     Route::get('/qr/stickers', [QrController::class, 'stickers'])->middleware('can:qr_tokens.manage')->name('qr.stickers');
     Route::post('/qr/stickers', [QrController::class, 'printStickers'])->middleware('can:qr_tokens.manage')->name('qr.stickers.print');
+
+    // Reports
+    Route::get('/reports', [ReportController::class, 'index'])->middleware('can:reports.view')->name('reports.index');
+    Route::get('/reports/export', [ReportController::class, 'export'])->middleware('can:reports.view')->name('reports.export');
+
+    // Settings
+    Route::prefix('settings')->name('settings.')->group(function () {
+        Route::get('/', [SettingsController::class, 'index'])->name('index');
+        Route::get('/regional', [SettingsController::class, 'regional'])->middleware('can:settings.regional')->name('regional');
+        Route::put('/regional', [SettingsController::class, 'updateRegional'])->middleware('can:settings.regional')->name('regional.update');
+        Route::get('/prices', [SettingsController::class, 'prices'])->middleware('can:prices.manage')->name('prices');
+        Route::post('/prices', [SettingsController::class, 'storePrice'])->middleware('can:prices.manage')->name('prices.store');
+        Route::get('/users', [SettingsController::class, 'users'])->middleware('can:users.manage')->name('users');
+        Route::post('/users', [SettingsController::class, 'storeUser'])->middleware('can:users.manage')->name('users.store');
+        Route::delete('/users/roles/{userRole}', [SettingsController::class, 'revokeRole'])->whereNumber('userRole')->middleware('can:users.manage')->name('users.revoke');
+    });
 
     // Top-ups (treasury)
     Route::prefix('top-ups')->name('top-ups.')->group(function () {

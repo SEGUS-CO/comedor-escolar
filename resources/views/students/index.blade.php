@@ -2,7 +2,10 @@
     <x-slot name="header">
         <h1 class="font-semibold text-xl text-gray-800">{{ __('nav.students') }}</h1>
         @can('students.manage')
+            <div class="flex gap-2">
+            <a href="{{ route('students.import') }}" class="inline-flex items-center rounded-md bg-white border px-4 py-2 text-sm">{{ __('import.title') }}</a>
             <a href="{{ route('students.create') }}" class="inline-flex items-center rounded-md bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-600">{{ __('students.new') }}</a>
+            </div>
         @endcan
     </x-slot>
 

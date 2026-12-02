@@ -1,0 +1,33 @@
+<?php
+
+return [
+    'tabs' => ['regional' => 'Configuración regional', 'prices' => 'Precio del almuerzo', 'users' => 'Usuarios y roles'],
+    'saved' => 'Configuración guardada.',
+    'currency_locked' => 'La moneda no se puede cambiar: el colegio ya tiene precios, recargas o movimientos.',
+    'regional_fields' => [
+        'currency_code' => 'Moneda',
+        'default_locale' => 'Idioma del colegio',
+        'timezone' => 'Zona horaria',
+        'low_balance_threshold_units' => 'Umbral de saldo bajo (almuerzos)',
+        'min_top_up_units' => 'Recarga mínima en línea (almuerzos)',
+        'service_starts_at' => 'Inicio del servicio de comedor',
+        'service_ends_at' => 'Fin del servicio de comedor',
+    ],
+    'new_price' => 'Nuevo precio',
+    'price' => 'Precio',
+    'valid_from' => 'Vigente desde',
+    'valid_until' => 'Vigente hasta',
+    'open_ended' => 'Sin fecha de fin',
+    'price_note' => 'El precio vigente se cierra automáticamente el día en que empieza el nuevo. Los almuerzos ya comprados no cambian de precio.',
+    'price_saved' => 'Precio guardado.',
+    'price_overlap' => 'Ese precio se solapa con otro ya programado.',
+    'new_user' => 'Nuevo usuario',
+    'create_user' => 'Crear usuario',
+    'user_created' => 'Usuario :email listo. Puede elegir su contraseña con "¿Olvidaste tu contraseña?".',
+    'user_note' => 'Si el correo ya existe (por ejemplo, un acudiente de otro colegio), solo se le agrega el rol.',
+    'user_fields' => ['name' => 'Nombre', 'email' => 'Correo electrónico', 'role' => 'Rol'],
+    'roles' => ['school_admin' => 'Administración', 'treasurer' => 'Tesorería', 'cashier' => 'Caja', 'guardian' => 'Acudiente'],
+    'revoke' => 'Quitar',
+    'role_revoked' => 'Rol retirado.',
+    'cannot_revoke_self' => 'No puede quitarse sus propios roles.',
+];

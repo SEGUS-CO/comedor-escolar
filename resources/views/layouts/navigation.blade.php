@@ -9,7 +9,8 @@
         ['settings.index', 'settings', 'schools.manage'],
         ['portal.index', 'portal', 'guardian_portal.access'],
     ];
-    $visible = array_filter($items, fn ($i) => Route::has($i[0]) && Gate::allows($i[2]));
+    $visible = array_filter($items, fn ($i) => Route::has($i[0]) && ($i[0] === 'settings.index'
+        ? Gate::any(['settings.regional', 'prices.manage', 'users.manage']) : Gate::allows($i[2])));
     $school = app(\App\Support\CurrentSchool::class)->get();
 @endphp
 <nav x-data="{ open: false }" class="bg-white border-b border-gray-200 print:hidden">

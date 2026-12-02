@@ -51,6 +51,24 @@
                 @endcan
             </section>
 
+            @can('movements.adjust')
+                <section class="bg-white rounded-lg shadow-sm p-5 print:hidden">
+                    <h2 class="text-sm font-semibold uppercase text-gray-500">{{ __('adjustments.title') }}</h2>
+                    <form method="POST" action="{{ route('students.adjustments.store', $student) }}" class="mt-3 space-y-3" autocomplete="off">
+                        @csrf
+                        <input type="hidden" name="key" value="{{ \Illuminate\Support\Str::uuid() }}">
+                        <select name="kind" aria-label="{{ __('adjustments.kind') }}" class="w-full rounded-md border-gray-300 text-sm">
+                            @foreach (['ADD', 'REMOVE', 'REFUND'] as $k)<option value="{{ $k }}" @selected(old('kind') === $k)>{{ __('adjustments.kinds.'.$k) }}</option>@endforeach
+                        </select>
+                        <input name="quantity" type="number" min="1" max="1000" required value="{{ old('quantity', 1) }}" aria-label="{{ __('adjustments.quantity') }}" class="w-full rounded-md border-gray-300 text-sm">
+                        <input name="reason" required minlength="5" maxlength="300" value="{{ old('reason') }}" placeholder="{{ __('adjustments.reason') }}" class="w-full rounded-md border-gray-300 text-sm">
+                        <x-input-error :messages="$errors->get('reason')" />
+                        <button class="w-full rounded-md bg-gray-800 px-3 py-2 text-sm text-white">{{ __('adjustments.submit') }}</button>
+                        <p class="text-xs text-gray-500">{{ __('adjustments.note') }}</p>
+                    </form>
+                </section>
+            @endcan
+
             <section class="bg-white rounded-lg shadow-sm p-5">
                 <h2 class="text-sm font-semibold uppercase text-gray-500">{{ __('students.guardians') }}</h2>
                 <ul class="mt-2 space-y-2">

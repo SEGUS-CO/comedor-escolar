@@ -1,0 +1,33 @@
+<?php
+
+return [
+    'tabs' => ['regional' => 'Regional settings', 'prices' => 'Meal price', 'users' => 'Users and roles'],
+    'saved' => 'Settings saved.',
+    'currency_locked' => 'The currency cannot change: the school already has prices, top-ups or movements.',
+    'regional_fields' => [
+        'currency_code' => 'Currency',
+        'default_locale' => 'School language',
+        'timezone' => 'Time zone',
+        'low_balance_threshold_units' => 'Low-balance threshold (meals)',
+        'min_top_up_units' => 'Minimum online top-up (meals)',
+        'service_starts_at' => 'Lunch service starts',
+        'service_ends_at' => 'Lunch service ends',
+    ],
+    'new_price' => 'New price',
+    'price' => 'Price',
+    'valid_from' => 'Valid from',
+    'valid_until' => 'Valid until',
+    'open_ended' => 'Open-ended',
+    'price_note' => 'The current price closes automatically on the day the new one starts. Meals already bought keep their price.',
+    'price_saved' => 'Price saved.',
+    'price_overlap' => 'That price overlaps another scheduled price.',
+    'new_user' => 'New user',
+    'create_user' => 'Create user',
+    'user_created' => 'User :email is ready. They can choose a password with "Forgot your password?".',
+    'user_note' => 'If the email already exists (for example a guardian of another school), only the role is added.',
+    'user_fields' => ['name' => 'Name', 'email' => 'Email', 'role' => 'Role'],
+    'roles' => ['school_admin' => 'Administration', 'treasurer' => 'Treasury', 'cashier' => 'Till', 'guardian' => 'Guardian'],
+    'revoke' => 'Remove',
+    'role_revoked' => 'Role removed.',
+    'cannot_revoke_self' => 'You cannot remove your own roles.',
+];
