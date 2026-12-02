@@ -24,6 +24,16 @@ final class DatabaseContext
         self::set('app.user_id', $userId);
     }
 
+    /** Who and from where, for the audit trigger (audit_log.user_login, ip_address, user_agent). */
+    public static function setAudit(?string $login, ?string $ip, ?string $userAgent): void
+    {
+        DB::select(
+            "SELECT set_config('app.user_login', ?, false), set_config('app.ip_address', ?, false),
+                    set_config('app.user_agent', ?, false)",
+            [(string) $login, (string) $ip, mb_substr((string) $userAgent, 0, 500)]
+        );
+    }
+
     public static function reset(): void
     {
         DB::select(

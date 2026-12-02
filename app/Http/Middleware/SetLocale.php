@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\App;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * UI language: users.locale -> schools.default_locale -> 'en'.
+ * UI language: users.locale -> language chosen in the session (selector, before login) -> schools.default_locale -> 'en'.
  *
  * Must run AFTER the middleware that sets CurrentSchool (Phase 1), so the school's default applies.
  */
@@ -31,7 +31,9 @@ class SetLocale
     {
         $supported = config('app.supported_locales');
 
-        foreach ([$user?->locale, $school?->default_locale] as $candidate) {
+        $sessionLocale = app()->bound('session') && request()->hasSession() ? request()->session()->get('locale') : null;
+
+        foreach ([$user?->locale, $sessionLocale, $school?->default_locale] as $candidate) {
             if ($candidate === null || $candidate === '') {
                 continue;
             }

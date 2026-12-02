@@ -101,6 +101,19 @@ return [
             'timezone' => 'UTC',
         ],
 
+        // Schema OWNER (comedor_owner). Used ONLY by `php artisan demo:setup` (APP_ENV=local) to rebuild
+        // the demo database. Production .env files do not define DATABASE_URL (docs/DEPLOY.md).
+        'owner' => [
+            'driver' => 'pgsql',
+            'url' => env('DATABASE_URL'),
+            'charset' => 'utf8',
+            'prefix' => '',
+            'prefix_indexes' => true,
+            'search_path' => 'public',
+            'sslmode' => 'prefer',
+            'timezone' => 'UTC',
+        ],
+
         'sqlsrv' => [
             'driver' => 'sqlsrv',
             'url' => env('DB_URL'),

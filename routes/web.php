@@ -1,7 +1,62 @@
 <?php
 
+use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\HomeController;
+use App\Http\Controllers\LocaleController;
+use App\Http\Controllers\PosController;
+use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\QrController;
+use App\Http\Controllers\SchoolSwitchController;
+use App\Http\Controllers\StudentController;
+use App\Http\Controllers\TopUpController;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', function () {
-    return view('welcome');
+Route::get('/', fn () => redirect()->route(auth()->check() ? 'home' : 'login'));
+Route::post('/locale', LocaleController::class)->name('locale');
+
+Route::middleware('auth')->group(function () {
+    Route::get('/home', HomeController::class)->name('home');
+    Route::post('/school', SchoolSwitchController::class)->name('school.switch');
+
+    Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
+    Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
+
+    Route::get('/dashboard', DashboardController::class)->middleware('can:reports.view')->name('dashboard');
+
+    // Point of sale
+    Route::prefix('pos')->name('pos.')->middleware('can:pos.access')->group(function () {
+        Route::get('/', [PosController::class, 'index'])->name('index');
+        Route::get('/search', [PosController::class, 'search'])->name('search');
+        Route::get('/stats', [PosController::class, 'stats'])->name('stats');
+        Route::post('/scan', [PosController::class, 'scan'])->middleware('can:pos.register_meal')->name('scan');
+        Route::post('/reverse', [PosController::class, 'reverse'])->middleware('can:movements.reverse')->name('reverse');
+    });
+
+    // Students (specific routes before the ones with parameters)
+    Route::prefix('students')->name('students.')->group(function () {
+        Route::get('/', [StudentController::class, 'index'])->middleware('can:students.view')->name('index');
+        Route::get('/create', [StudentController::class, 'create'])->middleware('can:students.manage')->name('create');
+        Route::post('/', [StudentController::class, 'store'])->middleware('can:students.manage')->name('store');
+        Route::get('/{student}', [StudentController::class, 'show'])->middleware('can:students.view')->name('show');
+        Route::get('/{student}/edit', [StudentController::class, 'edit'])->middleware('can:students.manage')->name('edit');
+        Route::put('/{student}', [StudentController::class, 'update'])->middleware('can:students.manage')->name('update');
+        Route::post('/{student}/qr', [QrController::class, 'issue'])->middleware('can:qr_tokens.manage')->name('qr.issue');
+        Route::delete('/{student}/qr', [QrController::class, 'revoke'])->middleware('can:qr_tokens.manage')->name('qr.revoke');
+    });
+
+    // QR stickers
+    Route::get('/qr/stickers', [QrController::class, 'stickers'])->middleware('can:qr_tokens.manage')->name('qr.stickers');
+    Route::post('/qr/stickers', [QrController::class, 'printStickers'])->middleware('can:qr_tokens.manage')->name('qr.stickers.print');
+
+    // Top-ups (treasury)
+    Route::prefix('top-ups')->name('top-ups.')->group(function () {
+        Route::get('/', [TopUpController::class, 'index'])->middleware('can:top_ups.view')->name('index');
+        Route::get('/create', [TopUpController::class, 'create'])->middleware('can:top_ups.cash')->name('create');
+        Route::post('/', [TopUpController::class, 'store'])->middleware('can:top_ups.cash')->name('store');
+        Route::post('/{topUp}/approve', [TopUpController::class, 'approve'])->middleware('can:top_ups.approve')->name('approve');
+        Route::get('/{topUp}/receipt', [TopUpController::class, 'receipt'])->middleware('can:top_ups.view')->name('receipt');
+        Route::get('/{topUp}/receipt.pdf', [TopUpController::class, 'receiptPdf'])->middleware('can:top_ups.view')->name('receipt.pdf');
+    });
 });
+
+require __DIR__.'/auth.php';
