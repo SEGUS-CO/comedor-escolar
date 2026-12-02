@@ -204,6 +204,18 @@ The message is the code; parameters are JSON in `DETAIL`. `App\Support\DatabaseE
 | `CE018` | `TOP_UP_PRICE_MISMATCH` `{given, expected}` |
 | `CE019` | `CONSUMED_AT_OUT_OF_RANGE` `{consumed_at, now}` |
 | `CE020` | `INVALID_QUANTITY` `{quantity}` |
+| `CE021` | `INVALID_EMAIL`, `NAME_REQUIRED`, `INVALID_ROLE` `{role}`, `ROLE_ALREADY_ASSIGNED` (from `fn_create_school_user`) |
+
+## Demo database (`php artisan demo:setup`)
+
+The presentation database `comedor_dev` is rebuilt by `php artisan demo:setup`, or by `scripts/demo.sh`, which also
+builds and starts everything. The command:
+- **refuses to run** unless `APP_ENV=local` and the database is `comedor_dev`;
+- drops and recreates the `public` schema **as `comedor_owner`** (no superuser needed);
+- runs dbmate and loads `db/seeds/presentation.sql`;
+- hashes the demo password into the demo accounts. The SQL never contains passwords.
+
+The test suite keeps using `db/seeds/demo.sql`. See [DEMO.md](DEMO.md).
 
 ## Reverting Phase 0
 

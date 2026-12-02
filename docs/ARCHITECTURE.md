@@ -420,6 +420,41 @@ The system stores **the minimum** about students: internal code, names and grade
 date or address. The student photo for the POS is decided in Phase 1, with its own permission and the guardian's
 consent.
 
+## 13b. Phase 1 (presentation demo, 2026-12-02)
+
+Migration `20261202000001_demo-features.sql` adds the following. Every item still follows the rules above; the
+open decisions are in [ASSUMPTIONS.md](ASSUMPTIONS.md).
+
+- **Users are created only by `fn_create_school_user(email, name, role_code)`** (`SECURITY DEFINER`).
+  - It creates the user and its first role in the current school, in one transaction.
+  - An existing email only receives the role.
+  - `comedor_app` has no `INSERT` on `users`, and the "visible to its creator" rule of Phase 0.1 was reverted
+    (architect decision).
+- **A system user, `system@comedor-escolar.invalid`,** is inactive and has no password. It is `app.user_id` when a
+  payment webhook approves a top-up (`fn_system_user_id()`).
+- **Role `treasurer`:** cash and transfer top-ups, approval, adjustments, refunds and reports. Cashiers also get
+  `movements.reverse`, to undo a mistaken charge at the till.
+- **Regional settings:** `schools.min_top_up_units` and the meal service window (`service_starts_at` /
+  `service_ends_at`).
+- **`low_balance_alerts`:**
+  - append-only, with RLS;
+  - `UNIQUE (student_id, alert_date)` limits it to one e-mail per student and school-local day;
+  - the POS inserts the row, and only when the insert succeeds does it queue `SendLowBalanceAlert`.
+- **Gateway code `demo`:** `DemoGateway` is the simulated checkout. It builds a signed webhook and feeds it to the
+  same pipeline as Wompi (`PaymentService::handleWebhook`).
+
+**Request context in Laravel.** The `web` middleware runs in this order:
+1. `ResetDatabaseContext` clears `app.*`;
+2. the session and the auth provider run; the provider sets `app.user_id`;
+3. `SetCurrentSchool` sets `app.school_id` and the audit data;
+4. `SetLocale` picks the language.
+
+`SetCurrentSchool` and `SetLocale` have **priority over `SubstituteBindings`**, because route model binding
+queries tables under RLS.
+
+**Money calls run in `DB::transaction`.** Inside an outer transaction that becomes a savepoint, so a business error
+(for example `ALREADY_CONSUMED_TODAY`) never poisons the request's transaction.
+
 ## 14. Deviations from the reference conventions
 
 | Convention | Here | Why |
@@ -435,7 +470,7 @@ consent.
 | `app.timezone` = local zone | `app.timezone = UTC` + offset-aware grammar + `SchoolTime` | Verified bug (§6). Each school has its own zone |
 | Laravel tables created by Laravel migrations | Created by dbmate | Laravel has no migrations at all |
 
-## 15. Pending (outside Phase 0)
+## 15. Pending
 
 - Tenant middleware: sets `CurrentSchool`, `app.school_id`, `app.user_login`, `app.ip_address` and
   `app.user_agent` per request, after `ResetDatabaseContext` and **before** `SetLocale`. `app.user_id` is

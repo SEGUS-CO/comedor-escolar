@@ -15,6 +15,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 PORT="${DEMO_PORT:-8000}"
+HOST="${DEMO_HOST:-127.0.0.1}"   # DEMO_HOST=0.0.0.0 to open it from a phone on the same network
 [[ -f .env ]] || { echo "Missing .env: see docs/DEMO.md (section 'Primera vez')." >&2; exit 1; }
 for tool in php composer npm dbmate; do
     command -v "$tool" >/dev/null || { echo "Missing tool: $tool (see docs/DEMO.md)" >&2; exit 1; }
@@ -45,6 +46,6 @@ echo "  Users: admin@demo.test, tesoreria@demo.test, cajero@demo.test, acudiente
 echo "  POS without a scanner: type DEMO-A001 ... DEMO-A060 and press Enter."
 echo "  Ctrl+C to stop."
 echo
-php artisan serve --host=127.0.0.1 --port="$PORT" &
+php artisan serve --host="$HOST" --port="$PORT" &
 pids+=($!)
 wait -n "${pids[@]}"
