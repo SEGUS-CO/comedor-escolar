@@ -166,7 +166,8 @@ else
     mkdir -p "$BACKUP_DIR"
     backup="$BACKUP_DIR/pre-deploy_$(date +%Y%m%d_%H%M%S)_$(git rev-parse --short HEAD).dump"
     # pg_dump must be the same major version as the server (or newer).
-    pg_dump --dbname="$DBMATE_DATABASE_URL" --format=custom --file="$backup"
+    # umask 077: the dump holds personal data of minors; readable by the deploy user only.
+    (umask 077 && pg_dump --dbname="$DBMATE_DATABASE_URL" --format=custom --file="$backup")
     pg_restore --list "$backup" >/dev/null   # proves the file is readable
     echo "   Backup: $backup ($(du -h "$backup" | cut -f1))"
 
