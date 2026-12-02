@@ -70,5 +70,8 @@ class AppServiceProvider extends ServiceProvider
 
             return $user->permissionCodes()->contains($ability) ? true : null;
         });
+        // Any reversal permission; WHICH movements may be reversed is decided by fn_reverse_movement.
+        Gate::define('movements.reverse_some', fn (User $user) => $user->permissionCodes()
+            ->intersect(['movements.reverse', 'movements.reverse_own_today'])->isNotEmpty());
     }
 }

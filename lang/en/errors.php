@@ -38,4 +38,7 @@ return [
     'NAME_REQUIRED' => 'The name is required.',
     'INVALID_ROLE' => 'That role cannot be assigned in a school.',
     'ROLE_ALREADY_ASSIGNED' => 'The user already has that role in this school.',
+    'REVERSAL_NOT_ALLOWED' => 'You are not allowed to reverse movements.',
+    'REVERSAL_ONLY_OWN' => 'You can only reverse movements you recorded yourself. Ask treasury or the administrator.',
+    'REVERSAL_ONLY_TODAY' => 'You can only reverse your movements of today. Ask treasury or the administrator.',
 ];

@@ -22,7 +22,7 @@ class PosController extends Controller
         return view('pos.index', [
             'servedToday' => $this->meals->servedToday(),
             'canRegister' => Gate::allows('pos.register_meal'),
-            'canReverse' => Gate::allows('movements.reverse'),
+            'canReverse' => Gate::allows('movements.reverse_some'),
         ]);
     }
 

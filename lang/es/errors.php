@@ -37,4 +37,7 @@ return [
     'NAME_REQUIRED' => 'El nombre es obligatorio.',
     'INVALID_ROLE' => 'Ese rol no se puede asignar en un colegio.',
     'ROLE_ALREADY_ASSIGNED' => 'El usuario ya tiene ese rol en este colegio.',
+    'REVERSAL_NOT_ALLOWED' => 'No tiene permiso para reversar movimientos.',
+    'REVERSAL_ONLY_OWN' => 'Solo puede reversar movimientos que usted registró. Pida ayuda a tesorería o a la administración.',
+    'REVERSAL_ONLY_TODAY' => 'Solo puede reversar sus movimientos de hoy. Pida ayuda a tesorería o a la administración.',
 ];
