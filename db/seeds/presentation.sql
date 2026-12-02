@@ -32,6 +32,7 @@ DECLARE
     v_guardian BIGINT;
     v_account  BIGINT;
     v_top_up   BIGINT;
+    v_channel  VARCHAR(20);
     v_balance  INTEGER;
     v_day      DATE;
     v_today    DATE := (now() AT TIME ZONE 'America/Bogota')::date;
@@ -142,8 +143,10 @@ BEGIN
             v_day := v_days[i];
             -- top-up on the first day, and for regular students whenever they run low
             IF i = 1 OR (v_kind = 'regular' AND v_balance <= 2 AND random() < 0.8) THEN
-                INSERT INTO top_ups (school_id, account_id, channel, quantity_units, received_by, created_by, created_at)
-                VALUES (v_school, v_account, CASE WHEN random() < 0.6 THEN 'CASH' ELSE 'TRANSFER' END,
+                v_channel := CASE WHEN random() < 0.6 THEN 'CASH' ELSE 'TRANSFER' END;
+                INSERT INTO top_ups (school_id, account_id, channel, transfer_reference, quantity_units, received_by, created_by, created_at)
+                VALUES (v_school, v_account, v_channel,
+                        CASE WHEN v_channel = 'TRANSFER' THEN 'BANCO-' || lpad((floor(random() * 1e8))::text, 8, '0') END,
                         CASE WHEN i = 1 THEN v_qty ELSE (ARRAY[10, 20])[(v_student.n % 2) + 1] END,
                         v_treasury, v_treasury, (v_day + TIME '07:20' + (random() * interval '40 minutes')) AT TIME ZONE 'America/Bogota')
                 RETURNING id INTO v_top_up;
@@ -165,11 +168,21 @@ BEGIN
     -- ── Today: a few top-ups already registered this morning (dashboard), no meals yet ──
     FOR v_student IN SELECT s.id FROM students s WHERE s.school_id = v_school AND s.student_code IN ('A002', 'A009', 'A017', 'A044') LOOP
         SELECT id INTO v_account FROM accounts WHERE student_id = v_student.id;
-        INSERT INTO top_ups (school_id, account_id, channel, quantity_units, received_by, created_by)
-        VALUES (v_school, v_account, CASE WHEN v_student.id % 2 = 0 THEN 'CASH' ELSE 'TRANSFER' END, 10, v_treasury, v_treasury)
+        v_channel := CASE WHEN v_student.id % 2 = 0 THEN 'CASH' ELSE 'TRANSFER' END;
+        INSERT INTO top_ups (school_id, account_id, channel, transfer_reference, quantity_units, received_by, created_by)
+        VALUES (v_school, v_account, v_channel,
+                CASE WHEN v_channel = 'TRANSFER' THEN 'BANCO-' || lpad(v_student.id::text, 8, '0') END, 10, v_treasury, v_treasury)
         RETURNING id INTO v_top_up;
         PERFORM fn_approve_top_up(v_top_up, format('seed-approve-%s', v_top_up));
     END LOOP;
+
+    -- ── Today: two bank transfers reported by guardians, waiting for treasury to check the bank ──
+    INSERT INTO top_ups (school_id, account_id, channel, transfer_reference, quantity_units, notes, received_by, created_by)
+    SELECT v_school, a.id, 'TRANSFER', r.ref, r.qty, r.note, v_treasury, v_treasury
+    FROM (VALUES ('A010', 'BANCO-55012874', 20, 'Transferencia reportada por WhatsApp'),
+                 ('A021', 'NEQUI-3104472210', 10, NULL)) AS r(code, ref, qty, note)
+    JOIN students s ON s.school_id = v_school AND s.student_code = r.code
+    JOIN accounts a ON a.student_id = s.id;
 
     RAISE NOTICE 'Presentation school DEMO loaded with id %', v_school;
 END $$;

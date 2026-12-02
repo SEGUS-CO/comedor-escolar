@@ -268,10 +268,10 @@ BEGIN
     PERFORM pg_temp.pass((SELECT status FROM top_ups WHERE id = v_t1) = 'VOIDED',
                          'T44 APPROVED -> VOIDED is allowed once its PURCHASE was reversed');
 
-    INSERT INTO top_ups (school_id, account_id, channel, quantity_units)
-    VALUES (fn_current_school_id(), v_acc, 'TRANSFER', 4) RETURNING id INTO v_t3;
-    INSERT INTO top_ups (school_id, account_id, channel, quantity_units)
-    VALUES (fn_current_school_id(), v_acc, 'TRANSFER', 6) RETURNING id INTO v_t4;
+    INSERT INTO top_ups (school_id, account_id, channel, transfer_reference, quantity_units)
+    VALUES (fn_current_school_id(), v_acc, 'TRANSFER', 'BANK-0003', 4) RETURNING id INTO v_t3;
+    INSERT INTO top_ups (school_id, account_id, channel, transfer_reference, quantity_units)
+    VALUES (fn_current_school_id(), v_acc, 'TRANSFER', 'BANK-0004', 6) RETURNING id INTO v_t4;
     INSERT INTO scratch VALUES ('t2_rejected', v_t2), ('t3_pending', v_t3), ('t4_pending', v_t4);
 END $$;
 
@@ -387,6 +387,117 @@ SELECT pg_temp.pass((SELECT count(*) FROM users) = 0
                     AND (SELECT active AND password IS NULL FROM fn_auth_find_user_by_email('  TILL@demo.comedor.test '))
                     AND NOT EXISTS (SELECT 1 FROM fn_auth_find_user_by_email('nobody@demo.comedor.test')),
                     'T57 without context users are invisible, but login can resolve an email (fn_auth_find_user_by_email)');
+
+-- ══ Post-demo corrections (migration 20261203000001) ═══════════════
+-- ── Permissions per role ──
+SELECT pg_temp.pass(
+    (SELECT array_agg(p.code ORDER BY p.code) FROM role_permissions rp JOIN roles r ON r.id = rp.role_id
+       JOIN permissions p ON p.id = rp.permission_id WHERE r.code = 'cashier')
+    = ARRAY['movements.reverse_own_today', 'pos.access', 'pos.register_meal', 'students.view', 'top_ups.approve',
+            'top_ups.cash', 'top_ups.view']::varchar[]
+    AND NOT EXISTS (SELECT 1 FROM role_permissions rp JOIN roles r ON r.id = rp.role_id JOIN permissions p ON p.id = rp.permission_id
+                    WHERE r.code = 'treasurer' AND p.code = 'pos.register_meal')
+    AND EXISTS (SELECT 1 FROM role_permissions rp JOIN roles r ON r.id = rp.role_id JOIN permissions p ON p.id = rp.permission_id
+                WHERE r.code = 'school_admin' AND p.code = 'qr_tokens.print'),
+    'T61 cashier: no movements.reverse, settings.* or reports.export; treasurer has no pos.register_meal; admin may print QR');
+
+-- ── Reversal rule in the database ──
+SELECT pg_temp.ctx((SELECT demo FROM ids), (SELECT till FROM ids));
+SELECT pg_temp.pass(fn_current_user_has_permission('movements.reverse_own_today')
+                    AND NOT fn_current_user_has_permission('movements.reverse'),
+                    'T62a fn_current_user_has_permission follows the roles of the current school');
+DO $$
+DECLARE v_a BIGINT; v_b BIGINT; v_c BIGINT; r RECORD;
+BEGIN
+    -- three students with balance and no meal today
+    SELECT b.student_id INTO v_a FROM v_account_balances b
+     WHERE b.balance_units > 0 AND NOT EXISTS (SELECT 1 FROM account_movements m WHERE m.student_id = b.student_id
+                                               AND m.consumed_on = (now() AT TIME ZONE (SELECT timezone FROM schools WHERE id = fn_current_school_id()))::date)
+     ORDER BY b.student_id LIMIT 1;
+    SELECT * INTO r FROM fn_register_meal_consumption(v_a, 'post-demo-meal-a');
+    INSERT INTO scratch VALUES ('till_meal_today', r.movement_id);
+    SELECT * INTO r FROM fn_reverse_movement(r.movement_id, 'Wrong student at the till', 'post-demo-rev-a');
+    PERFORM pg_temp.pass(NOT r.was_duplicate, 'T62b a cashier reverses their OWN movement of TODAY');
+
+    SELECT b.student_id INTO v_b FROM v_account_balances b
+     WHERE b.balance_units > 0 AND b.student_id <> v_a AND NOT EXISTS (SELECT 1 FROM account_movements m
+           WHERE m.student_id = b.student_id AND m.consumed_on = (now() AT TIME ZONE (SELECT timezone FROM schools WHERE id = fn_current_school_id()))::date)
+     ORDER BY b.student_id LIMIT 1;
+    SELECT * INTO r FROM fn_register_meal_consumption(v_b, 'post-demo-meal-b');
+    INSERT INTO scratch VALUES ('till_meal_old', r.movement_id);
+
+    PERFORM pg_temp.ctx((SELECT demo FROM ids), (SELECT admin FROM ids));
+    SELECT b.student_id INTO v_c FROM v_account_balances b
+     WHERE b.balance_units > 0 AND b.student_id NOT IN (v_a, v_b) AND NOT EXISTS (SELECT 1 FROM account_movements m
+           WHERE m.student_id = b.student_id AND m.consumed_on = (now() AT TIME ZONE (SELECT timezone FROM schools WHERE id = fn_current_school_id()))::date)
+     ORDER BY b.student_id LIMIT 1;
+    SELECT * INTO r FROM fn_register_meal_consumption(v_c, 'post-demo-meal-c');
+    INSERT INTO scratch VALUES ('admin_meal', r.movement_id);
+
+    PERFORM pg_temp.ctx((SELECT demo FROM ids), (SELECT till FROM ids));
+    PERFORM pg_temp.expect_error(format('SELECT fn_reverse_movement(%s, %L, %L)', r.movement_id, 'Not my charge', 'post-demo-rev-c'),
+                                 'REVERSAL_ONLY_OWN', 'T62c a cashier cannot reverse another user''s movement');
+END $$;
+
+-- Age the till's second meal by one day (superuser, trigger disabled only inside this rolled-back transaction).
+RESET ROLE;
+ALTER TABLE account_movements DISABLE TRIGGER trg_account_movements_append_only;
+UPDATE account_movements SET created_at = created_at - interval '1 day' WHERE id = (SELECT v FROM scratch WHERE k = 'till_meal_old');
+ALTER TABLE account_movements ENABLE TRIGGER trg_account_movements_append_only;
+SET LOCAL ROLE comedor_app;
+
+SELECT pg_temp.ctx((SELECT demo FROM ids), (SELECT till FROM ids));
+SELECT pg_temp.expect_error(format('SELECT fn_reverse_movement(%s, %L, %L)', (SELECT v FROM scratch WHERE k = 'till_meal_old'),
+    'Noticed it the next day', 'post-demo-rev-b'), 'REVERSAL_ONLY_TODAY', 'T62d a cashier cannot reverse their movement of a previous day');
+SELECT pg_temp.pass((SELECT was_duplicate FROM fn_reverse_movement((SELECT v FROM scratch WHERE k = 'till_meal_today'),
+                     'Wrong student at the till', 'post-demo-rev-a')),
+                    'T62e replaying an accepted reversal (same key) never fails');
+SELECT pg_temp.ctx((SELECT demo FROM ids), (SELECT id FROM users WHERE email = 'guardian01@demo.comedor.test'));
+SELECT pg_temp.expect_error(format('SELECT fn_reverse_movement(%s, %L, %L)', (SELECT v FROM scratch WHERE k = 'admin_meal'),
+    'A guardian trying', 'post-demo-rev-g'), 'REVERSAL_NOT_ALLOWED', 'T62f without a reversal permission the database refuses');
+SELECT pg_temp.ctx((SELECT demo FROM ids), (SELECT admin FROM ids));
+SELECT pg_temp.pass(NOT (SELECT was_duplicate FROM fn_reverse_movement((SELECT v FROM scratch WHERE k = 'till_meal_old'),
+                         'Checked by the administrator', 'post-demo-rev-b2')),
+                    'T62g movements.reverse (treasury/admin) reverses any movement of any day');
+
+-- ── Transfer top-ups ──
+DO $$
+DECLARE v_acc BIGINT; v_t BIGINT;
+BEGIN
+    SELECT a.id INTO v_acc FROM accounts a JOIN students s ON s.id = a.student_id WHERE s.student_code = 'D0002';
+    PERFORM pg_temp.expect_error(format('INSERT INTO top_ups (school_id, account_id, channel, quantity_units) VALUES (%s, %s, %L, 2)',
+        fn_current_school_id(), v_acc, 'TRANSFER'), '23514', 'T63a a transfer without bank reference is rejected');
+    PERFORM pg_temp.expect_error(format('INSERT INTO top_ups (school_id, account_id, channel, transfer_reference, quantity_units) VALUES (%s, %s, %L, %L, 2)',
+        fn_current_school_id(), v_acc, 'CASH', 'BANK-1'), '23514', 'T63b a cash top-up cannot carry a bank reference');
+    INSERT INTO top_ups (school_id, account_id, channel, transfer_reference, quantity_units)
+    VALUES (fn_current_school_id(), v_acc, 'TRANSFER', 'BANK-777', 2) RETURNING id INTO v_t;
+    PERFORM pg_temp.expect_error(format('UPDATE top_ups SET status = %L WHERE id = %s', 'REJECTED', v_t),
+        '23514', 'T63c rejecting a transfer requires a reason');
+    PERFORM fn_approve_top_up(v_t, 'post-demo-transfer-1');
+    PERFORM pg_temp.expect_error(format('UPDATE top_ups SET transfer_reference = %L WHERE id = %s', 'BANK-778', v_t),
+        'TOP_UP_LOCKED', 'T63d the bank reference is frozen once the transfer is approved');
+END $$;
+
+-- ── QR ciphertext ──
+DO $$
+DECLARE v_student BIGINT; v_tok BIGINT;
+BEGIN
+    SELECT id INTO v_student FROM students WHERE student_code = 'D0021';
+    INSERT INTO student_qr_tokens (school_id, student_id, token_hash, token_hint, token_encrypted)
+    VALUES (fn_current_school_id(), v_student, sha256('post-demo-qr-1'), 'qr-1', 'cipher-1') RETURNING id INTO v_tok;
+    PERFORM pg_temp.expect_error(format('UPDATE student_qr_tokens SET token_encrypted = %L WHERE id = %s', 'cipher-2', v_tok),
+        'QR_TOKEN_IMMUTABLE', 'T64a the encrypted token never changes once written');
+    UPDATE student_qr_tokens SET revoked_at = now(), revoked_by = fn_current_user_id(), revocation_reason = 'Lost' WHERE id = v_tok;
+    INSERT INTO student_qr_tokens (school_id, student_id, token_hash, token_hint)
+    VALUES (fn_current_school_id(), v_student, sha256('post-demo-qr-2'), 'qr-2') RETURNING id INTO v_tok;
+    UPDATE student_qr_tokens SET token_encrypted = 'cipher-3' WHERE id = v_tok;
+    PERFORM pg_temp.pass((SELECT token_encrypted FROM student_qr_tokens WHERE id = v_tok) = 'cipher-3',
+                         'T64b a missing ciphertext can be attached once (seed backfill)');
+    PERFORM pg_temp.pass(NOT EXISTS (SELECT 1 FROM audit_log WHERE table_name = 'student_qr_tokens'
+                                     AND (new_values ? 'token_encrypted' OR old_values ? 'token_encrypted')),
+                         'T64c the audit trail never stores the encrypted token');
+END $$;
+SELECT pg_temp.ctx(NULL, NULL);
 
 -- ── Catalogs ──
 SELECT pg_temp.pass((SELECT array_agg(code ORDER BY display_order) FROM document_types WHERE country_code = 'CO')
