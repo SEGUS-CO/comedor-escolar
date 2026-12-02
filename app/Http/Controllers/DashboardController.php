@@ -4,5 +4,8 @@ namespace App\Http\Controllers;
 
 class DashboardController extends Controller
 {
-    public function __invoke() { abort(501); }
+    public function __invoke()
+    {
+        abort(501);
+    }
 }
