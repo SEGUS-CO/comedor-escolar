@@ -205,6 +205,7 @@ The message is the code; parameters are JSON in `DETAIL`. `App\Support\DatabaseE
 | `CE019` | `CONSUMED_AT_OUT_OF_RANGE` `{consumed_at, now}` |
 | `CE020` | `INVALID_QUANTITY` `{quantity}` |
 | `CE021` | `INVALID_EMAIL`, `NAME_REQUIRED`, `INVALID_ROLE` `{role}`, `ROLE_ALREADY_ASSIGNED` (from `fn_create_school_user`) |
+| `CE022` | `REVERSAL_NOT_ALLOWED`, `REVERSAL_ONLY_OWN`, `REVERSAL_ONLY_TODAY` `{movement_id}` (from `fn_reverse_movement`) |
 
 ## Demo database (`php artisan demo:setup`)
 

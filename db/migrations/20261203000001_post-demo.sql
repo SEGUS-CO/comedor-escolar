@@ -71,6 +71,8 @@ END $$;
 -- ── 2. Permissions ──
 UPDATE permissions SET name = 'Issue, reissue (revoke and replace) and revoke QR codes' WHERE code = 'qr_tokens.manage';
 UPDATE permissions SET name = 'Reverse any movement' WHERE code = 'movements.reverse';
+UPDATE permissions SET name = 'Record top-ups at the till or treasury (cash; transfers stay pending)' WHERE code = 'top_ups.cash';
+UPDATE permissions SET name = 'Approve cash top-ups (credits the meals)' WHERE code = 'top_ups.approve';
 INSERT INTO permissions (code, name, module, display_order) VALUES
     ('qr_tokens.print',             'Print the current QR sticker again (invalidates nothing)', 'qr_tokens', 18),
     ('movements.reverse_own_today', 'Reverse own movements of the same school day',             'movements', 19),
@@ -295,6 +297,8 @@ DELETE FROM permissions WHERE code IN
 INSERT INTO role_permissions (role_id, permission_id)
 SELECT r.id, p.id FROM roles r JOIN permissions p ON r.code = 'cashier' AND p.code = 'movements.reverse';
 UPDATE permissions SET name = 'Reverse movements' WHERE code = 'movements.reverse';
+UPDATE permissions SET name = 'Record a cash top-up' WHERE code = 'top_ups.cash';
+UPDATE permissions SET name = 'Approve top-ups (credits the meals)' WHERE code = 'top_ups.approve';
 UPDATE permissions SET name = 'Issue and revoke QR codes' WHERE code = 'qr_tokens.manage';
 
 CREATE OR REPLACE FUNCTION fn_student_qr_tokens_immutable() RETURNS trigger

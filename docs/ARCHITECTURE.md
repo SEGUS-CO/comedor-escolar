@@ -387,6 +387,15 @@ because it has no school.
 - **A student has at most one active token.** To replace it, the current one is revoked (date, user, reason) and a
   new one is issued.
 - **A trigger forbids** changing the hash or the student of a token, and reactivating a revoked one.
+- **Since 2026-12-03 the token is also stored encrypted** (`token_encrypted`, Laravel `Crypt` with `APP_KEY`),
+  only so the **same** sticker can be printed again. Lookups still use the hash.
+  - Reprinting (`qr_tokens.print`) invalidates nothing; reissuing (`qr_tokens.manage`, loss or theft) revokes the
+    current token and issues a new one.
+  - The ciphertext is written once and never changes. The audit trail never stores it.
+  - The trade-off: a leak of the database **and** of `APP_KEY` together would expose the active tokens. The
+    database alone still cannot produce valid QRs. Rotate `APP_KEY` with `APP_PREVIOUS_KEYS`, or every sticker has
+    to be reissued.
+  - Tokens issued before 2026-12-03 have no ciphertext and must be reissued once to be printable.
 
 ## 11. Low-balance alert
 
@@ -432,8 +441,8 @@ open decisions are in [ASSUMPTIONS.md](ASSUMPTIONS.md).
     (architect decision).
 - **A system user, `system@comedor-escolar.invalid`,** is inactive and has no password. It is `app.user_id` when a
   payment webhook approves a top-up (`fn_system_user_id()`).
-- **Role `treasurer`:** cash and transfer top-ups, approval, adjustments, refunds and reports. Cashiers also get
-  `movements.reverse`, to undo a mistaken charge at the till.
+- **Role `treasurer`:** cash and transfer top-ups, approval, adjustments, refunds and reports. Cashiers also got
+  `movements.reverse` here; on 2026-12-03 it was narrowed to `movements.reverse_own_today` (§13c).
 - **Regional settings:** `schools.min_top_up_units` and the meal service window (`service_starts_at` /
   `service_ends_at`).
 - **`low_balance_alerts`:**
@@ -454,6 +463,35 @@ queries tables under RLS.
 
 **Money calls run in `DB::transaction`.** Inside an outer transaction that becomes a savepoint, so a business error
 (for example `ALREADY_CONSUMED_TODAY`) never poisons the request's transaction.
+
+## 13c. Post-demo corrections (2026-12-03)
+
+Migration `20261203000001_post-demo.sql`; decisions in [ASSUMPTIONS.md](ASSUMPTIONS.md) ("Decided") and the role
+matrix in [PERMISSIONS.md](PERMISSIONS.md).
+
+- **QR reprint vs reissue:** §10.
+- **Reversals have two levels, enforced in `fn_reverse_movement`:**
+  - `movements.reverse` reverses anything;
+  - `movements.reverse_own_today` (cashiers) reverses only the caller's own movements recorded on the current
+    school day. Otherwise `REVERSAL_ONLY_OWN` or `REVERSAL_ONLY_TODAY`, and `REVERSAL_NOT_ALLOWED` without
+    either permission;
+  - the check runs after the idempotent replay, so retrying an accepted reversal never fails.
+  - `fn_current_user_has_permission(code)` mirrors `User::permissionCodes()` + `Gate::before` inside the database.
+- **Bank transfers** always start `PENDING`:
+  - `transfer_reference` is required (CHECK), and an optional proof file lives on the private disk
+    (`receipt_path`);
+  - treasury approves (`fn_approve_top_up`) or rejects with a reason (CHECK), recording `reviewed_by` and
+    `reviewed_at`;
+  - reference and proof are frozen once the top-up leaves `PENDING` (trigger);
+  - the screen is "Transfers to verify" (`top_ups.verify_transfers`).
+- **Gateway commission per school** (`schools.gateway_fee_mode`):
+  - `SCHOOL_ABSORBS` (default): the guardian pays the meals;
+  - `GUARDIAN_PAYS`: the amount charged is grossed up so that, after the gateway's fee, the school receives the
+    full value of the meals;
+  - `gateway_payments.fee_minor` records it, with `amount_minor` = meals + fee. The webhook still checks the
+    amount against `amount_minor`.
+- **Top-up shortcuts per school** (`schools.top_up_shortcuts`, JSONB): fixed quantities, plus "rest of the month"
+  (Monday to Friday from today, without public holidays).
 
 ## 14. Deviations from the reference conventions
 

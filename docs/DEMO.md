@@ -44,11 +44,13 @@ La pantalla de login muestra estas cuentas, solo en modo local.
 
 - **Colegio:** "Colegio Demo" (Colombia, pesos COP, español, America/Bogota). Almuerzo a **$ 12.000**.
 - **Alumnos:** 60 ficticios, de 1° a 11°, con 3 semanas de historial en días hábiles.
-- **Hoy:** nadie ha almorzado todavía, así que el contador arranca en 0. Ya hay 4 recargas de esta mañana.
+- **Hoy:** nadie ha almorzado todavía, así que el contador arranca en 0. Ya hay 4 recargas de esta mañana y
+  **2 transferencias por verificar** (A010 y A021).
 - **Saldo bajo:** A005, A012, A019, A026, A033, A040 y A047 (1 a 3 almuerzos).
 - **Sin saldo:** A059 y A060.
 - **QR para teclear en el POS sin lector:** `DEMO-A001` … `DEMO-A060`, escribiendo el código y pulsando Enter.
-  Un lector USB hace exactamente lo mismo.
+  Un lector USB hace exactamente lo mismo. **Imprimir stickers ya no los cambia**: solo "Reemitir" crea un QR
+  nuevo.
 - **Correos de alerta de saldo bajo:** se ven en `storage/logs/laravel.log`, porque en local el correo va al log.
 
 ## 4. Guion de presentación (12–15 minutos)
@@ -90,7 +92,7 @@ Entra a la pantalla completa del POS y ve en orden:
    revocar si se pierde la agenda."*
 6. **Buscar alumno:** escribe "Pardo" y registra a un alumno sin carné.
 7. **Reversar último:** pide motivo. *"Nada se borra: el error queda corregido con un movimiento nuevo y su
-   motivo."*
+   motivo. La caja solo puede reversar sus propios cobros del día; después, solo tesorería."*
 8. Si hay cámara, el botón **Cámara**. *"Funciona con lector USB, con la cámara del computador o con la
    tablet."*
 
@@ -103,6 +105,9 @@ identificador: es imposible cobrar dos veces el mismo almuerzo."*
 2. En **"Saldo bajo: avisar o recargar"**, pulsa **Recargar** sobre A060 o A059.
 3. Elige el atajo **20**. El total se calcula solo ($ 240.000). Canal **Efectivo**, y **Registrar y aprobar**.
 4. Muestra el **comprobante**: imprimir o **descargar PDF** en tamaño carta.
+5. **Recargas → Transferencias por verificar:** dos transferencias reportadas hoy, con su número de referencia.
+   Aprueba una ("verificada en el banco") y rechaza la otra con motivo. *"Una transferencia nunca acredita
+   almuerzos hasta que tesorería la compara con el banco."*
 
 **Qué decir:** "El saldo se lleva en **almuerzos**, no en pesos: si el precio sube, lo que el acudiente ya pagó
 se respeta."
@@ -122,13 +127,16 @@ se respeta."
 ### 5. Administración (2 min). `admin@demo.test`
 
 1. **Alumnos:** búsqueda, filtro por grado y "Saldo bajo". Abre una ficha: saldo, acudientes, movimientos y QR.
-2. **Stickers QR:** genera la hoja de un grado (por ejemplo 3°). Hoja carta lista para imprimir y pegar en la
-   agenda. Advierte en voz alta que **reemite los QR de ese grado**: después de imprimirla, en ese grado usa los
-   stickers, no los códigos `DEMO-…`.
+2. **Stickers QR:** en Alumnos, marca dos o tres casillas y pulsa **Imprimir stickers seleccionados**. Elige
+   empezar en la fila 2, columna 2 (*"para aprovechar una hoja ya usada"*). **Reimprimir no invalida nada.**
+   Si una agenda se pierde, en la ficha del alumno está **Reemitir (pérdida o robo)**: pide motivo y avisa que
+   el sticker anterior deja de funcionar.
 3. **Reportes:** Consumos → **Exportar a Excel**. Abre el archivo: encabezado congelado y filtros.
 4. **Configuración:**
    - precio con vigencia ("desde el 1 de enero, $ 12.500": los almuerzos ya comprados no cambian);
    - configuración regional;
+   - **Recargas y pagos:** quién paga la comisión de la pasarela (el colegio o el acudiente) y los atajos de
+     recarga, incluido "Lo que queda del mes";
    - usuarios y roles.
 
 ### 6. Por qué el dinero está seguro (2 min). Sin pantalla, o con el diagrama de ARCHITECTURE.md
@@ -155,5 +163,5 @@ línea." Abre preguntas.
 | La cámara no funciona | Usa el lector USB, o teclea `DEMO-A0xx` + Enter |
 | Algo quedó raro en los datos | `Ctrl+C` y `scripts/demo.sh`: la demo queda como nueva en menos de un minuto |
 | Se olvidó una contraseña | Todas son `demo1234`; las cuentas aparecen en el login |
-| Ya imprimiste stickers de un grado | En ese grado usa los stickers, o los códigos de otros grados |
+| Reemitiste el QR de un alumno | Ese alumno ya no sirve con `DEMO-…`: usa su nuevo sticker, o `scripts/demo.sh` para volver a empezar |
 | Sin internet | La demo es 100 % local (la pasarela es simulada) |

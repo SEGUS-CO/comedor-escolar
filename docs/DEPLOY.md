@@ -388,6 +388,11 @@ records exist (`ROLLBACK_REFUSED_MONEY_RECORDS_EXIST`), because deleting the led
 > loudly. When the server is upgraded, upgrade `postgresql-client-NN` on this machine first.
 
 - **Copy the dumps off the server:** another machine or object storage, encrypted.
+- **Proofs of bank transfers are files, not rows:** `storage/app/private/transfer-receipts/`. `backup.sh` does not
+  copy them yet. Include that directory in the off-server copy, or the database will point to missing files
+  after a restore.
+- **`APP_KEY` must be backed up too** (outside the server, like the database password): the QR codes are stored
+  encrypted with it so stickers can be reprinted. Without the same key, every sticker has to be reissued.
 - **Test a restore at least once**, and after every PostgreSQL major upgrade: `pg_restore` into a scratch database,
   then count rows.
 
