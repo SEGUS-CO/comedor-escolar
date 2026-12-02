@@ -26,10 +26,14 @@ class MealService
     public function register(?string $token, ?int $studentId, string $idempotencyKey): array
     {
         try {
-            if ($token !== null && $token !== '') {
-                $studentId = (int) DB::selectOne('SELECT fn_resolve_qr_token(?) AS id', [trim($token)])->id;
-            }
-            $row = DB::selectOne('SELECT * FROM fn_register_meal_consumption(?, ?)', [$studentId, $idempotencyKey]);
+            // A savepoint when already inside a transaction: a business error must not poison it.
+            [$studentId, $row] = DB::transaction(function () use ($token, $studentId, $idempotencyKey) {
+                if ($token !== null && $token !== '') {
+                    $studentId = (int) DB::selectOne('SELECT fn_resolve_qr_token(?) AS id', [trim($token)])->id;
+                }
+
+                return [$studentId, DB::selectOne('SELECT * FROM fn_register_meal_consumption(?, ?)', [$studentId, $idempotencyKey])];
+            });
         } catch (QueryException $e) {
             $code = DatabaseError::code($e);
             if ($code === null) {
@@ -63,7 +67,7 @@ class MealService
             return $this->result('error', 'MOVEMENT_NOT_FOUND', __('pos.titles.ERROR'), __('errors.MOVEMENT_NOT_FOUND'), null, null, null, false);
         }
         try {
-            $row = DB::selectOne('SELECT * FROM fn_reverse_movement(?, ?, ?)', [$movementId, $reason, $idempotencyKey]);
+            $row = DB::transaction(fn () => DB::selectOne('SELECT * FROM fn_reverse_movement(?, ?, ?)', [$movementId, $reason, $idempotencyKey]));
         } catch (QueryException $e) {
             $code = DatabaseError::code($e) ?? throw $e;
 

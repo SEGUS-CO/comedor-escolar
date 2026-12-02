@@ -35,6 +35,6 @@ class TopUpService
     /** Idempotent: the key is derived from the top-up, so approving twice returns the same PURCHASE. */
     public function approve(TopUp $topUp): object
     {
-        return DB::selectOne('SELECT * FROM fn_approve_top_up(?, ?)', [$topUp->id, 'top-up:'.$topUp->id]);
+        return DB::transaction(fn () => DB::selectOne('SELECT * FROM fn_approve_top_up(?, ?)', [$topUp->id, 'top-up:'.$topUp->id]));
     }
 }
