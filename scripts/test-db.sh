@@ -94,12 +94,12 @@ till() {   # till <label> <student_code> <key> <seconds-to-hold-the-transaction>
         -c "SELECT pg_sleep($4)" -c "COMMIT" 2>&1 | grep -E "^$1 |ERROR" || true
 }
 OUT="$( { till A D0004 conc-key-A-0001 1.5 & sleep 0.4; till B D0004 conc-key-B-0002 0 & wait; } )"
-echo "$OUT" | sed 's/^/    /'
+printf '    %s\n' "${OUT//$'\n'/$'\n'    }"
 grep -q "^A [0-9]* f" <<<"$OUT" && grep -q "ALREADY_CONSUMED_TODAY" <<<"$OUT"
 pass "T22 two tills charge the same student at once: the second waits for the lock and gets ALREADY_CONSUMED_TODAY"
 
 OUT="$( { till S1 D0005 conc-retry-0001 1.5 & sleep 0.4; till S2 D0005 conc-retry-0001 0 & wait; } )"
-echo "$OUT" | sed 's/^/    /'
+printf '    %s\n' "${OUT//$'\n'/$'\n'    }"
 FIRST="$(sed -n 's/^S1 \([0-9]*\) f$/\1/p' <<<"$OUT")"
 [[ -n "$FIRST" ]] && grep -q "^S2 $FIRST t$" <<<"$OUT"
 [[ "$(psql "$CONC_URL" -X -At -c "SELECT count(*) FROM account_movements WHERE idempotency_key = 'conc-retry-0001'")" == 1 ]]

@@ -32,3 +32,5 @@ Thumbs.db
 /docs/respaldos/
 /database/
 *.sqlite
+/.deploy/
+*:Zone.Identifier

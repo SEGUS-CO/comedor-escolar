@@ -12,6 +12,16 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  shellcheck:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: shellcheck scripts/*.sh
+        run: |
+          shellcheck --version
+          shellcheck --external-sources scripts/*.sh
+
   tests:
     runs-on: ubuntu-24.04
     timeout-minutes: 20

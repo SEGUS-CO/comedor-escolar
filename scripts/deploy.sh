@@ -54,6 +54,7 @@ STEP="start"
 MAINTENANCE_ON=0
 step() { STEP="$1"; echo; echo "▶ $(date '+%F %T') — $1"; }
 
+# shellcheck disable=SC2329  # invoked indirectly, by `trap on_error ERR` below
 on_error() {
     local code=$?
     echo
@@ -109,6 +110,12 @@ current=$(git rev-parse HEAD)
 target=$(git rev-parse "origin/$BRANCH")
 if [[ "$current" == "$target" && $FORCE -eq 0 ]]; then
     echo "✅ Already on $(git rev-parse --short HEAD). Nothing to deploy (use --force to redeploy)."
+    # A deploy that failed after updating the code leaves HEAD on the target AND maintenance mode on;
+    # a plain re-run would stop here. Say so instead of exiting silently.
+    if [[ -f storage/framework/down ]]; then
+        echo "⚠️  The application is in MAINTENANCE MODE (a previous deploy probably failed)."
+        echo "    Fix the cause and run: scripts/deploy.sh --force   (see docs/DEPLOY.md)"
+    fi
     exit 0
 fi
 echo "   $(git rev-parse --short "$current") -> $(git rev-parse --short "$target")"
@@ -128,10 +135,12 @@ git merge --ff-only "origin/$BRANCH"
 
 step "Preparing writable directories"
 mkdir -p storage/app/private storage/app/public storage/framework/{cache,sessions,views} storage/logs bootstrap/cache
-# The deploy user must belong to $WEB_GROUP (docs/DEPLOY.md). Group-writable + setgid, no recursive chown to root.
-# Absolute paths so the sudoers rules in docs/DEPLOY.md can match them exactly.
-sudo chgrp -R "$WEB_GROUP" "$APP_DIR/storage" "$APP_DIR/bootstrap/cache"
-sudo chmod -R ug+rwX "$APP_DIR/storage" "$APP_DIR/bootstrap/cache"
+# The deploy user must belong to $WEB_GROUP (docs/DEPLOY.md). Group-writable (umask 002 keeps new files that way),
+# no recursive chown to root. Absolute paths so the sudoers rules in docs/DEPLOY.md match them exactly.
+# sudo -n: never prompt. If a sudoers rule does not match, fail now (on_error explains) instead of hanging
+# for a password while the site is in maintenance mode.
+sudo -n chgrp -R "$WEB_GROUP" "$APP_DIR/storage" "$APP_DIR/bootstrap/cache"
+sudo -n chmod -R ug+rwX "$APP_DIR/storage" "$APP_DIR/bootstrap/cache"
 
 step "PHP dependencies"
 composer install --no-dev --optimize-autoloader --no-interaction --no-progress
@@ -175,7 +184,7 @@ php artisan event:cache
 php artisan storage:link 2>/dev/null || true
 
 step "Reloading PHP-FPM (OPcache) and restarting queue workers"
-sudo systemctl reload "$PHP_FPM_SERVICE"
+sudo -n systemctl reload "$PHP_FPM_SERVICE"
 php artisan queue:restart
 
 # ── Back online ───────────────────────────────────────────────────
@@ -184,7 +193,7 @@ php artisan up
 MAINTENANCE_ON=0
 
 step "Health check"
-for i in 1 2 3 4 5; do
+for _ in 1 2 3 4 5; do
     if curl -fsS --max-time 10 "$APP_URL/up" >/dev/null; then
         echo "✅ Deploy completed: $(git rev-parse --short HEAD) — $(git log -1 --format=%s)"
         exit 0

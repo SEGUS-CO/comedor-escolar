@@ -65,6 +65,7 @@ composer test                 # full test suite on a throwaway database
 | [docs/INSTALL.md](docs/INSTALL.md) | Installation |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Design decisions |
 | [docs/DATABASE.md](docs/DATABASE.md) | Database, migrations, roles and tests |
+| [docs/DEPLOY.md](docs/DEPLOY.md) | Production server setup, deploy, backups and rollback |
 | [docs/PHASE0_SUMMARY.md](docs/PHASE0_SUMMARY.md) | Phase 0 summary with the full DDL |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | How to contribute |
 
