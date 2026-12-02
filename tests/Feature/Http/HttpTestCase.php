@@ -39,6 +39,17 @@ abstract class HttpTestCase extends TestCase
         return $user;
     }
 
+    /** Reads as the test superuser (no RLS), then goes back to acting as the application. */
+    protected function lookup(callable $query): mixed
+    {
+        DB::statement('RESET ROLE');
+        try {
+            return $query();
+        } finally {
+            DB::statement('SET LOCAL ROLE comedor_app');
+        }
+    }
+
     protected function key(): string
     {
         return (string) Str::uuid();
