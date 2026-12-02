@@ -291,7 +291,9 @@ Qué hace, en orden:
 5. Si hay migraciones pendientes: hace un **respaldo previo** (`pre-deploy_<fecha>_<commit>.dump`), lo verifica y
    aplica las migraciones con dbmate como `comedor_owner`.
 6. Regenera las cachés de Laravel, recarga PHP-FPM (sudo) y reinicia los workers de colas.
-7. **Desactiva el modo mantenimiento** y verifica `$APP_URL/up`.
+7. **Desactiva el modo mantenimiento** y verifica `$APP_URL/up`. `/up` solo prueba que Laravel arranca: no consulta
+   la base y responde 200 incluso en modo mantenimiento. Por eso la lista de chequeo (sección 6) termina con una
+   verificación manual.
 
 La salida también se agrega a `LOG_FILE`.
 

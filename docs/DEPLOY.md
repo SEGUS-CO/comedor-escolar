@@ -289,7 +289,9 @@ What it does, in order:
 5. If migrations are pending: takes a **pre-deploy backup** (`pre-deploy_<date>_<commit>.dump`), verifies it, and
    applies the migrations with dbmate as `comedor_owner`.
 6. Rebuilds the Laravel caches, reloads PHP-FPM (sudo) and restarts the queue workers.
-7. **Turns maintenance mode OFF** and checks `$APP_URL/up`.
+7. **Turns maintenance mode OFF** and checks `$APP_URL/up`. `/up` only proves that Laravel boots: it does not query
+   the database, and it answers 200 even in maintenance mode. That is why the release checklist (section 6) ends
+   with a manual spot check.
 
 The output is also appended to `LOG_FILE`.
 
