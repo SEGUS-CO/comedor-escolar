@@ -6,6 +6,6 @@
         <p class="mt-2 text-gray-600">{{ $student->full_name }} · {{ trans_choice('students.meals', (int) $topUp->quantity_units, ['count' => (int) $topUp->quantity_units]) }}</p>
         <p class="mt-1 text-lg font-semibold">{{ \App\Support\Money::format((int) $payment->amount_minor, $payment->currency_code) }}</p>
         <p class="mt-1 text-xs text-gray-500">{{ __('portal.reference') }}: {{ $payment->reference }}</p>
-        <a href="{{ route('portal.index') }}" class="mt-6 inline-block rounded-lg bg-emerald-700 px-5 py-3 font-semibold text-white">{{ __('portal.back') }}</a>
+        <a href="{{ route('portal.index') }}" class="mt-6 inline-block rounded-lg bg-brand-700 px-5 py-3 font-semibold text-white">{{ __('portal.back') }}</a>
     </div>
 </x-app-layout>

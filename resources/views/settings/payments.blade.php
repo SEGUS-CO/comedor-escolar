@@ -7,8 +7,8 @@
         <section class="bg-white rounded-lg shadow-sm p-6 space-y-3">
             <h2 class="font-semibold text-gray-900">{{ __('settings.payments.fee_title') }}</h2>
             @foreach ([\App\Models\School::FEE_SCHOOL_ABSORBS, \App\Models\School::FEE_GUARDIAN_PAYS] as $mode)
-                <label class="flex items-start gap-3 rounded-lg border p-3 cursor-pointer has-[:checked]:border-emerald-600 has-[:checked]:bg-emerald-50">
-                    <input type="radio" name="gateway_fee_mode" value="{{ $mode }}" @checked(old('gateway_fee_mode', $school->gateway_fee_mode) === $mode) class="mt-1 text-emerald-600">
+                <label class="flex items-start gap-3 rounded-lg border p-3 cursor-pointer has-[:checked]:border-brand-600 has-[:checked]:bg-brand-50">
+                    <input type="radio" name="gateway_fee_mode" value="{{ $mode }}" @checked(old('gateway_fee_mode', $school->gateway_fee_mode) === $mode) class="mt-1 text-brand-600">
                     <span><span class="font-medium">{{ __('settings.payments.fee_modes.'.$mode) }}</span>
                         <span class="block text-sm text-gray-600">{{ __('settings.payments.fee_help.'.$mode) }}</span></span>
                 </label>

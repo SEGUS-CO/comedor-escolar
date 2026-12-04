@@ -5,6 +5,7 @@ return [
     'name' => 'Comedor Escolar',
     'tagline' => 'Almuerzos escolares prepagados para alumnos, acudientes y colegios.',
     'phase' => 'Fase 0: modelo de datos y arquitectura. Todavía no hay pantallas.',
+    'demo_banner' => 'DEMOSTRACIÓN: todos los datos son ficticios. No registre información real.',
     'license' => 'Software libre bajo la licencia AGPL-3.0.',
 
     'movement_types' => [

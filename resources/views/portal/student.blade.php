@@ -6,7 +6,7 @@
         </div>
         <x-balance-badge class="text-lg" :units="(int) $student->balance_units" :low="(bool) $student->is_low_balance" />
     </x-slot>
-    <a href="{{ route('portal.buy', $student->id) }}" class="mb-4 block text-center rounded-lg bg-emerald-700 px-4 py-3 font-semibold text-white sm:inline-block">{{ __('portal.buy') }}</a>
+    <a href="{{ route('portal.buy', $student->id) }}" class="mb-4 block text-center rounded-lg bg-brand-700 px-4 py-3 font-semibold text-white sm:inline-block">{{ __('portal.buy') }}</a>
     <ul class="bg-white rounded-2xl shadow-sm divide-y">
         @forelse ($movements as $m)
             <li class="flex items-center justify-between px-4 py-3">

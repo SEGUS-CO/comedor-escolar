@@ -20,10 +20,10 @@
             <div class="bg-white rounded-lg shadow-sm p-5">
                 <h2 class="font-semibold text-gray-800">1. {{ __('top_ups.fields.student') }}</h2>
                 <template x-if="student">
-                    <div class="mt-3 flex items-center justify-between rounded-lg bg-emerald-50 border border-emerald-200 p-3">
+                    <div class="mt-3 flex items-center justify-between rounded-lg bg-brand-50 border border-brand-200 p-3">
                         <div><div class="font-semibold" x-text="student.name"></div>
                             <div class="text-sm text-gray-600"><span x-text="student.grade"></span> · <span x-text="student.code"></span> · {{ __('students.fields.balance') }}: <span x-text="student.balance"></span></div></div>
-                        <button type="button" @click="student = null" class="text-sm text-emerald-800 underline">{{ __('top_ups.change') }}</button>
+                        <button type="button" @click="student = null" class="text-sm text-brand-800 underline">{{ __('top_ups.change') }}</button>
                     </div>
                 </template>
                 <div x-show="!student" class="mt-3">
@@ -31,7 +31,7 @@
                     <input id="student-search" x-model="term" @input.debounce.250ms="search()" placeholder="{{ __('top_ups.search_student') }}" class="w-full rounded-md border-gray-300">
                     <ul class="mt-2 divide-y rounded-md border" x-show="results.length">
                         <template x-for="s in results" :key="s.id">
-                            <li><button type="button" @click="student = s; results = []; term = ''" class="w-full text-left px-3 py-2 hover:bg-emerald-50">
+                            <li><button type="button" @click="student = s; results = []; term = ''" class="w-full text-left px-3 py-2 hover:bg-brand-50">
                                 <span class="font-medium" x-text="s.name"></span> <span class="text-sm text-gray-500" x-text="s.grade + ' · ' + s.code"></span></button></li>
                         </template>
                     </ul>
@@ -43,7 +43,7 @@
                 <h2 class="font-semibold text-gray-800">2. {{ __('top_ups.fields.quantity') }}</h2>
                 <div class="mt-3 flex flex-wrap gap-2">
                     @foreach ($shortcuts as $s)
-                        <button type="button" @click="setQuantity({{ $s['units'] }})" :class="quantity === {{ $s['units'] }} ? 'bg-emerald-700 text-white' : 'bg-gray-100 text-gray-800'"
+                        <button type="button" @click="setQuantity({{ $s['units'] }})" :class="quantity === {{ $s['units'] }} ? 'bg-brand-700 text-white' : 'bg-gray-100 text-gray-800'"
                                 class="rounded-full px-4 py-2 text-sm font-semibold">{{ $s['label'] }}</button>
                     @endforeach
                 </div>
@@ -56,8 +56,8 @@
                 <h2 class="font-semibold text-gray-800">3. {{ __('top_ups.fields.channel') }}</h2>
                 <div class="mt-3 flex gap-3">
                     @foreach (['CASH', 'TRANSFER'] as $ch)
-                        <label class="flex items-center gap-2 rounded-lg border px-4 py-3 cursor-pointer has-[:checked]:border-emerald-600 has-[:checked]:bg-emerald-50">
-                            <input type="radio" name="channel" value="{{ $ch }}" x-model="channel" class="text-emerald-600">
+                        <label class="flex items-center gap-2 rounded-lg border px-4 py-3 cursor-pointer has-[:checked]:border-brand-600 has-[:checked]:bg-brand-50">
+                            <input type="radio" name="channel" value="{{ $ch }}" x-model="channel" class="text-brand-600">
                             <span>{{ __('app.top_up_channels.'.$ch) }}</span>
                         </label>
                     @endforeach
@@ -92,7 +92,7 @@
                 <div class="text-sm text-gray-500">{{ __('top_ups.total') }}</div>
                 <div class="text-3xl font-bold text-gray-900" x-text="total" data-testid="top-up-total">—</div>
             </div>
-            <button type="submit" :disabled="!student || quantity < 1" class="mt-5 w-full rounded-lg bg-emerald-700 px-4 py-3 font-semibold text-white hover:bg-emerald-600 disabled:opacity-40">
+            <button type="submit" :disabled="!student || quantity < 1" class="mt-5 w-full rounded-lg bg-brand-700 px-4 py-3 font-semibold text-white hover:bg-brand-600 disabled:opacity-40">
                 <span x-show="channel === 'TRANSFER'">{{ __('top_ups.transfer.register') }}</span>
                 <span x-show="channel !== 'TRANSFER'">@can('top_ups.approve'){{ __('top_ups.register_and_approve') }}@else{{ __('top_ups.register') }}@endcan</span>
             </button>

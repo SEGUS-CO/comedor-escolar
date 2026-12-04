@@ -20,14 +20,14 @@ use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use InvalidArgumentException;
 
-/** School settings: regional settings, meal prices, top-ups and payments, users and roles. Each tab has its own permission. */
+/** School settings: regional settings, meal prices, top-ups and payments, users and roles (identity: BrandingController). Each tab has its own permission. */
 class SettingsController extends Controller
 {
     public const SCHOOL_ROLES = ['school_admin', 'treasurer', 'cashier', 'guardian'];
 
     public function index(): RedirectResponse
     {
-        foreach (['settings.regional' => 'settings.regional', 'prices.manage' => 'settings.prices', 'schools.manage' => 'settings.payments',
+        foreach (['schools.manage' => 'settings.identity', 'settings.regional' => 'settings.regional', 'prices.manage' => 'settings.prices',
             'users.manage' => 'settings.users'] as $p => $r) {
             if (Gate::allows($p)) {
                 return redirect()->route($r);

@@ -67,8 +67,8 @@ BEGIN
     PERFORM set_config('app.user_login', 'seed', true);
 
     INSERT INTO schools (code, name, tax_id, country_code, currency_code, default_locale, timezone,
-                         low_balance_threshold_units, min_top_up_units, service_starts_at, service_ends_at, created_by)
-    VALUES ('DEMO', 'Colegio Demo', '900123456-7', 'CO', 'COP', 'es', 'America/Bogota', 3, 5, '11:30', '14:00', v_admin)
+                         low_balance_threshold_units, min_top_up_units, service_starts_at, service_ends_at, is_demo, created_by)
+    VALUES ('DEMO', 'Colegio Demo', '900123456-7', 'CO', 'COP', 'es', 'America/Bogota', 3, 5, '11:30', '14:00', true, v_admin)
     RETURNING id INTO v_school;
     PERFORM set_config('app.school_id', v_school::text, true);
 

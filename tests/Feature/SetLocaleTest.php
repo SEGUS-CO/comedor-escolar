@@ -42,8 +42,9 @@ class SetLocaleTest extends TestCase
         $this->get('/login')->assertOk()->assertSee(__('app.tagline', [], 'es'))->assertSee('lang="es"', false);
     }
 
-    public function test_pages_default_to_english(): void
+    public function test_the_login_page_speaks_the_language_of_the_only_school(): void
     {
-        $this->get('/login')->assertOk()->assertSee(__('app.tagline', [], 'en'))->assertSee('lang="en"', false);
+        // The test seed has one school, in Spanish. With several, English (BrandingTest).
+        $this->get('/login')->assertOk()->assertSee('lang="es"', false)->assertSee(__('app.tagline', [], 'es'));
     }
 }

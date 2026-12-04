@@ -1,5 +1,26 @@
+/* Self-hosted fonts (OFL): no request to third-party font servers. Each file loads only when used. */
+@import '@fontsource/figtree/latin-400.css';
+@import '@fontsource/figtree/latin-500.css';
+@import '@fontsource/figtree/latin-600.css';
+@import '@fontsource/figtree/latin-700.css';
+@import '@fontsource/nunito/latin-400.css';
+@import '@fontsource/nunito/latin-500.css';
+@import '@fontsource/nunito/latin-600.css';
+@import '@fontsource/nunito/latin-700.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* Platform colors; the layouts override them with the school's (App\Support\Branding::cssVariables). */
+:root {
+    --brand-50: 236 253 245; --brand-100: 209 250 229; --brand-200: 167 243 208; --brand-300: 110 231 183;
+    --brand-400: 52 211 153; --brand-500: 16 185 129; --brand-600: 5 150 105; --brand-700: 4 120 87;
+    --brand-800: 6 95 70; --brand-900: 6 78 59; --brand-base: 5 150 105;
+    --accent-50: 255 251 235; --accent-100: 254 243 199; --accent-200: 253 230 138; --accent-300: 252 211 77;
+    --accent-400: 251 191 36; --accent-500: 245 158 11; --accent-600: 217 119 6; --accent-700: 180 83 9;
+    --accent-800: 146 64 14; --accent-900: 120 53 15; --accent-base: 245 158 11;
+    --font-brand: 'Figtree';
+}
 
 [x-cloak] { display: none !important; }

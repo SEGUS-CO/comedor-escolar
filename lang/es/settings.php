@@ -1,7 +1,7 @@
 <?php
 
 return [
-    'tabs' => ['regional' => 'Configuración regional', 'prices' => 'Precio del almuerzo', 'payments' => 'Recargas y pagos', 'users' => 'Usuarios y roles'],
+    'tabs' => ['identity' => 'Identidad y contacto', 'regional' => 'Configuración regional', 'prices' => 'Precio del almuerzo', 'payments' => 'Recargas y pagos', 'users' => 'Usuarios y roles'],
     'saved' => 'Configuración guardada.',
     'currency_locked' => 'La moneda no se puede cambiar: el colegio ya tiene precios, recargas o movimientos.',
     'payments' => [
@@ -52,4 +52,49 @@ return [
     'revoke' => 'Quitar',
     'role_revoked' => 'Rol retirado.',
     'cannot_revoke_self' => 'No puede quitarse sus propios roles.',
+    'identity' => [
+        'identity_title' => 'Identidad del colegio',
+        'short_name_help' => 'Aparece en la barra superior, en la pestaña del navegador y en los stickers QR.',
+        'no_logo' => 'Sin logo',
+        'logo_help' => 'PNG, JPG o WEBP, máximo 2 MB. Mejor con fondo transparente. Se guarda como PNG de hasta 600 px.',
+        'logo_unreadable' => 'No se pudo leer la imagen. Pruebe con otro archivo PNG o JPG.',
+        'remove_logo' => 'Quitar el logo',
+        'colors_title' => 'Colores y letra',
+        'colors_help' => 'El color principal se usa en botones, enlaces y encabezados; el de acento, en detalles. La aplicación calcula los tonos claros y oscuros y oscurece los botones lo necesario para que el texto blanco se lea bien.',
+        'preview' => 'Vista previa (colores tal como los eligió)',
+        'preview_button' => 'Botón',
+        'preview_accent' => 'Acento',
+        'preview_note' => 'En la aplicación los botones pueden verse algo más oscuros, para que se lean bien.',
+        'fonts' => ['FIGTREE' => 'Figtree (moderna)', 'NUNITO' => 'Nunito (redondeada)', 'SYSTEM' => 'La del dispositivo'],
+        'sticker_title' => 'Logo en los stickers QR',
+        'sticker_modes' => ['NONE' => 'Sin logo', 'CORNER' => 'Al lado del código', 'QR_CENTER' => 'En el centro del código'],
+        'sticker_help' => [
+            'NONE' => 'Solo el código, el nombre y el grado.',
+            'CORNER' => 'El logo pequeño junto al nombre del alumno.',
+            'QR_CENTER' => 'El logo sobre el centro del código. Se imprime con corrección de errores alta para que se siga leyendo; pruebe una hoja con la cámara de la cafetería antes de imprimir todo.',
+        ],
+        'contact_title' => 'Contacto y mensajes',
+        'contact_help' => 'El contacto aparece en el portal de acudientes. Deje vacío lo que no quiera mostrar.',
+        'help' => [
+            'portal_welcome' => 'Se muestra arriba en el portal de acudientes. Por ejemplo, horarios de recarga o cuenta bancaria para transferencias.',
+            'login_message' => 'Se muestra en la pantalla de inicio de sesión (solo si la plataforma tiene un único colegio).',
+        ],
+        'fields' => [
+            'name' => 'Nombre completo',
+            'short_name' => 'Nombre corto',
+            'motto' => 'Lema',
+            'logo' => 'Logo',
+            'remove_logo' => 'Quitar el logo',
+            'brand_primary_color' => 'Color principal',
+            'brand_accent_color' => 'Color de acento',
+            'brand_font' => 'Letra',
+            'sticker_logo' => 'Logo en los stickers',
+            'contact_phone' => 'Teléfono',
+            'contact_email' => 'Correo',
+            'contact_address' => 'Dirección',
+            'website_url' => 'Página web',
+            'portal_welcome' => 'Mensaje de bienvenida del portal',
+            'login_message' => 'Mensaje en el inicio de sesión',
+        ],
+    ],
 ];

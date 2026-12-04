@@ -27,5 +27,6 @@ return [
         'VOIDED' => 'The payment was voided.',
     ],
     'reference' => 'Reference',
+    'contact_title' => ':school contact',
     'back' => 'Back to my students',
 ];

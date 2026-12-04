@@ -31,7 +31,7 @@
         </div>
         <label class="inline-flex items-center gap-2">
             <input type="hidden" name="active" value="0">
-            <input type="checkbox" name="active" value="1" class="rounded border-gray-300 text-emerald-600" @checked(old('active', $student->active ?? true))>
+            <input type="checkbox" name="active" value="1" class="rounded border-gray-300 text-brand-600" @checked(old('active', $student->active ?? true))>
             <span>{{ __('students.fields.active') }}</span>
         </label>
         <div class="flex gap-3">

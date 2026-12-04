@@ -21,7 +21,7 @@
 
         <div>
             <x-input-label for="locale" :value="__('nav.language')" />
-            <select id="locale" name="locale" class="mt-1 block w-full rounded-md border-gray-300 focus:border-emerald-500 focus:ring-emerald-500">
+            <select id="locale" name="locale" class="mt-1 block w-full rounded-md border-gray-300 focus:border-brand-500 focus:ring-brand-500">
                 <option value="">{{ __('profile.school_language') }}</option>
                 @foreach (config('app.supported_locales') as $code)
                     <option value="{{ $code }}" @selected(old('locale', $user->locale) === $code)>{{ __('nav.locales.'.$code) }}</option>

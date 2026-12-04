@@ -1,7 +1,7 @@
 <?php
 
 return [
-    'tabs' => ['regional' => 'Regional settings', 'prices' => 'Meal price', 'payments' => 'Top-ups and payments', 'users' => 'Users and roles'],
+    'tabs' => ['identity' => 'Identity and contact', 'regional' => 'Regional settings', 'prices' => 'Meal price', 'payments' => 'Top-ups and payments', 'users' => 'Users and roles'],
     'saved' => 'Settings saved.',
     'currency_locked' => 'The currency cannot change: the school already has prices, top-ups or movements.',
     'payments' => [
@@ -52,4 +52,49 @@ return [
     'revoke' => 'Remove',
     'role_revoked' => 'Role removed.',
     'cannot_revoke_self' => 'You cannot remove your own roles.',
+    'identity' => [
+        'identity_title' => 'School identity',
+        'short_name_help' => 'Shown in the top bar, the browser tab and the QR stickers.',
+        'no_logo' => 'No logo',
+        'logo_help' => 'PNG, JPG or WEBP, up to 2 MB. A transparent background works best. Stored as a PNG of up to 600 px.',
+        'logo_unreadable' => 'The image could not be read. Try another PNG or JPG file.',
+        'remove_logo' => 'Remove the logo',
+        'colors_title' => 'Colors and font',
+        'colors_help' => 'The primary color is used for buttons, links and headings; the accent color for details. The application derives the light and dark shades and darkens buttons as needed so white text stays readable.',
+        'preview' => 'Preview (colors exactly as picked)',
+        'preview_button' => 'Button',
+        'preview_accent' => 'Accent',
+        'preview_note' => 'Buttons may look slightly darker in the application, so they stay readable.',
+        'fonts' => ['FIGTREE' => 'Figtree (modern)', 'NUNITO' => 'Nunito (rounded)', 'SYSTEM' => 'The device font'],
+        'sticker_title' => 'Logo on the QR stickers',
+        'sticker_modes' => ['NONE' => 'No logo', 'CORNER' => 'Next to the code', 'QR_CENTER' => 'In the center of the code'],
+        'sticker_help' => [
+            'NONE' => 'Only the code, the name and the grade.',
+            'CORNER' => 'A small logo next to the student name.',
+            'QR_CENTER' => 'The logo over the center of the code. Printed with high error correction so it still scans; test one sheet with the cafeteria camera before printing them all.',
+        ],
+        'contact_title' => 'Contact and messages',
+        'contact_help' => 'The contact details are shown in the guardian portal. Leave empty what you do not want to show.',
+        'help' => [
+            'portal_welcome' => 'Shown at the top of the guardian portal. For example, top-up hours or the bank account for transfers.',
+            'login_message' => 'Shown on the login page (only when the platform has a single school).',
+        ],
+        'fields' => [
+            'name' => 'Full name',
+            'short_name' => 'Short name',
+            'motto' => 'Motto',
+            'logo' => 'Logo',
+            'remove_logo' => 'Remove the logo',
+            'brand_primary_color' => 'Primary color',
+            'brand_accent_color' => 'Accent color',
+            'brand_font' => 'Font',
+            'sticker_logo' => 'Logo on the stickers',
+            'contact_phone' => 'Phone',
+            'contact_email' => 'Email',
+            'contact_address' => 'Address',
+            'website_url' => 'Website',
+            'portal_welcome' => 'Portal welcome message',
+            'login_message' => 'Login page message',
+        ],
+    ],
 ];

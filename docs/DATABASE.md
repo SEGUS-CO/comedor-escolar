@@ -179,6 +179,10 @@ request, so a reused connection never carries over the previous request's school
 email with `fn_auth_find_user_by_email(email)` (`SECURITY DEFINER`), which returns only `id`, the password hash
 and `active`.
 
+**Branding without context:** the login page shows the school's look and language through `fn_public_branding()`
+(`SECURITY DEFINER`). It returns only public identity fields, and only when **exactly one** school is active;
+with several it returns nothing and the platform brand is shown.
+
 ## Business error codes
 
 The message is the code; parameters are JSON in `DETAIL`. `App\Support\DatabaseError` translates them.
@@ -217,6 +221,21 @@ builds and starts everything. The command:
 - hashes the demo password into the demo accounts. The SQL never contains passwords.
 
 The test suite keeps using `db/seeds/demo.sql`. See [DEMO.md](DEMO.md).
+
+## Demo on a server (`db/demo/`)
+
+To let a school try the application on the real server with fictitious data, three SQL files run as the schema
+owner (no `APP_ENV=local`, no schema drop):
+
+| File | What it does |
+|---|---|
+| `db/demo/1-load-demo-data.sql` | Loads the presentation school (`DEMO`, `is_demo = true`), on an empty database |
+| `db/demo/2-demo-identity.sql` | Name, colors, font, contact and messages from **psql variables** (no school data in the repository) |
+| `db/demo/wipe-demo.sql` | Deletes every school, user and movement. Refuses unless `-v confirm=<database>` matches **and** every school is a demo |
+
+Passwords: `php artisan user:set-password <email>` (typed at a hidden prompt, twice). The logo is uploaded in
+Settings → Identity and contact. `wipe-demo.sql` switches the ledger and audit `TRUNCATE` guards off **inside its
+transaction** and back on before committing (tests T65a–c). Step by step: [DEPLOY.md](DEPLOY.md), section 6.
 
 ## Reverting Phase 0
 

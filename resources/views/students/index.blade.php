@@ -4,7 +4,7 @@
         @can('students.manage')
             <div class="flex gap-2">
             <a href="{{ route('students.import') }}" class="inline-flex items-center rounded-md bg-white border px-4 py-2 text-sm">{{ __('import.title') }}</a>
-            <a href="{{ route('students.create') }}" class="inline-flex items-center rounded-md bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-600">{{ __('students.new') }}</a>
+            <a href="{{ route('students.create') }}" class="inline-flex items-center rounded-md bg-brand-700 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-600">{{ __('students.new') }}</a>
             </div>
         @endcan
     </x-slot>
@@ -36,7 +36,7 @@
     @canany(['qr_tokens.print', 'qr_tokens.manage'])
         <form id="selection" method="GET" action="{{ route('qr.stickers') }}" class="mb-3 flex flex-wrap gap-2 print:hidden">
             @can('qr_tokens.print')
-                <button class="rounded-md bg-emerald-700 px-3 py-2 text-sm font-semibold text-white">{{ __('students.selection.print') }}</button>
+                <button class="rounded-md bg-brand-700 px-3 py-2 text-sm font-semibold text-white">{{ __('students.selection.print') }}</button>
             @endcan
             @can('qr_tokens.manage')
                 <button formaction="{{ route('qr.reissue') }}" class="rounded-md bg-white border border-red-300 px-3 py-2 text-sm text-red-700">{{ __('students.selection.reissue') }}</button>
@@ -66,13 +66,13 @@
                             <td class="px-4 py-2"><input type="checkbox" form="selection" name="students[]" value="{{ $s->id }}" aria-label="{{ $s->full_name }}" class="rounded border-gray-300"></td>
                         @endcanany
                         <td class="px-4 py-2 font-mono text-sm">{{ $s->student_code }}</td>
-                        <td class="px-4 py-2"><a href="{{ route('students.show', $s) }}" class="font-medium text-emerald-800 hover:underline">{{ $s->full_name }}</a>
+                        <td class="px-4 py-2"><a href="{{ route('students.show', $s) }}" class="font-medium text-brand-800 hover:underline">{{ $s->full_name }}</a>
                             @unless ($s->active)<span class="ml-2 text-xs text-gray-500">{{ __('students.inactive') }}</span>@endunless</td>
                         <td class="px-4 py-2">{{ $s->grade_name }}</td>
                         <td class="px-4 py-2 text-right"><x-balance-badge :units="(int) $s->balance_units" :low="(bool) $s->is_low_balance" /></td>
                         <td class="px-4 py-2 text-right">
                             @can('qr_tokens.print')<a href="{{ route('qr.stickers', ['students' => [$s->id]]) }}" class="mr-3 text-sm text-gray-700 hover:underline">{{ __('students.qr.column') }}</a>@endcan
-                            @can('top_ups.cash')<a href="{{ route('top-ups.create', ['student' => $s->id]) }}" class="text-sm text-emerald-700 hover:underline">{{ __('students.top_up') }}</a>@endcan
+                            @can('top_ups.cash')<a href="{{ route('top-ups.create', ['student' => $s->id]) }}" class="text-sm text-brand-700 hover:underline">{{ __('students.top_up') }}</a>@endcan
                         </td>
                     </tr>
                 @empty

@@ -1,14 +1,16 @@
 @php($school = app(\App\Support\CurrentSchool::class)->get())
+@php($branding = \App\Support\Branding::forSchool($school))
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{{ __('nav.pos') }} · {{ __('app.name') }}</title>
-    <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
+    <title>{{ __('nav.pos') }} · {{ $branding->shortName ?? __('app.name') }}</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @include('layouts.partials.brand-head')
 </head>
-<body class="bg-gray-900 text-white antialiased">
+<body class="font-sans bg-gray-900 text-white antialiased">
+@include('layouts.partials.demo-banner')
 <div x-data="posScreen(@js([
         'csrf' => csrf_token(),
         'servedToday' => $servedToday,
@@ -17,9 +19,9 @@
      ]))" class="min-h-screen flex flex-col">
 
     {{-- Top bar --}}
-    <header class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 bg-gray-800">
+    <header class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 bg-brand-900 border-t-4 border-accent-base">
         <div class="flex items-center gap-3">
-            <a href="{{ route('home') }}" title="{{ __('pos.exit') }}"><x-application-logo class="h-10 w-10" /></a>
+            <a href="{{ route('home') }}" title="{{ __('pos.exit') }}" class="rounded-lg bg-white p-1"><x-brand-logo :branding="$branding" class="h-10 w-auto max-w-[6rem]" /></a>
             <div>
                 <div class="font-semibold">{{ __('nav.pos') }}</div>
                 <div class="text-sm text-gray-400">{{ $school?->name }} · {{ auth()->user()->name }}</div>
@@ -30,7 +32,7 @@
                 <div class="text-xs uppercase tracking-wide text-gray-300">{{ __('pos.served_today') }}</div>
                 <div class="text-3xl font-bold tabular-nums" x-text="servedToday" data-testid="served-today">{{ $servedToday }}</div>
             </div>
-            <button type="button" @click.stop="openCamera()" class="rounded-xl bg-emerald-700 hover:bg-emerald-600 px-4 py-3 font-semibold">{{ __('pos.camera') }}</button>
+            <button type="button" @click.stop="openCamera()" class="rounded-xl bg-brand-700 hover:bg-brand-600 px-4 py-3 font-semibold">{{ __('pos.camera') }}</button>
             <button type="button" @click.stop="searchOpen = true; $nextTick(() => $refs.search.focus())" class="rounded-xl bg-gray-700 hover:bg-gray-600 px-4 py-3 font-semibold">{{ __('pos.search') }}</button>
             @if ($canReverse)
                 <button type="button" @click.stop="reverseOpen = true; $nextTick(() => $refs.reason.focus())" :disabled="!lastMovement"
@@ -48,8 +50,8 @@
                 <input id="scan" x-ref="scan" x-model="code" autocomplete="off" autocapitalize="off" spellcheck="false"
                        @blur="setTimeout(() => focus(), 300)" @if (! $canRegister) disabled @endif
                        placeholder="{{ __('pos.scan_placeholder') }}"
-                       class="flex-1 rounded-2xl border-0 bg-white text-gray-900 text-2xl px-5 py-4 focus:ring-4 focus:ring-emerald-400">
-                <button type="submit" class="rounded-2xl bg-emerald-600 hover:bg-emerald-500 px-6 text-xl font-semibold">{{ __('pos.register') }}</button>
+                       class="flex-1 rounded-2xl border-0 bg-white text-gray-900 text-2xl px-5 py-4 focus:ring-4 focus:ring-brand-400">
+                <button type="submit" class="rounded-2xl bg-brand-600 hover:bg-brand-500 px-6 text-xl font-semibold">{{ __('pos.register') }}</button>
             </form>
 
             {{-- Result --}}
@@ -113,7 +115,7 @@
                    class="mt-2 w-full rounded-xl border-gray-300 text-xl" placeholder="{{ __('pos.search_placeholder') }}">
             <ul class="mt-3 divide-y max-h-96 overflow-y-auto">
                 <template x-for="s in searchResults" :key="s.id">
-                    <li><button type="button" @click="chooseStudent(s)" class="w-full text-left py-3 px-2 hover:bg-emerald-50 flex justify-between">
+                    <li><button type="button" @click="chooseStudent(s)" class="w-full text-left py-3 px-2 hover:bg-brand-50 flex justify-between">
                         <span><span class="font-semibold" x-text="s.name"></span> <span class="text-gray-500" x-text="'· ' + s.grade + ' · ' + s.code"></span></span>
                         <span class="tabular-nums" x-text="s.balance"></span>
                     </button></li>

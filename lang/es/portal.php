@@ -27,5 +27,6 @@ return [
         'VOIDED' => 'El pago fue anulado.',
     ],
     'reference' => 'Referencia',
+    'contact_title' => 'Contacto de :school',
     'back' => 'Volver a mis alumnos',
 ];

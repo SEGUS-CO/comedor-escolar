@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Models\Student;
 use App\Services\Qr\QrTokenService;
+use App\Support\Branding;
+use App\Support\CurrentSchool;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -76,14 +78,20 @@ class QrController extends Controller
         $students = $this->selectedStudents($request, true);
         ['stickers' => $stickers, 'needsReissue' => $needsReissue] = $this->qr->forPrinting($students);
 
+        $branding = Branding::forSchool(app(CurrentSchool::class)->get());
+        $logoMode = $branding->logoUrl() ? app(CurrentSchool::class)->get()->sticker_logo : 'NONE';
+
         $skip = ((int) ($data['start_row'] ?? 1) - 1) * self::COLUMNS + (int) ($data['start_column'] ?? 1) - 1;
         $cells = collect(array_fill(0, $skip, null))
-            ->concat($stickers->map(fn ($s) => $s + ['svg' => $this->qr->svg($s['token'], 150)]));
+            ->concat($stickers->map(fn ($s) => $s + ['svg' => $this->qr->svg($s['token'], 150, $logoMode === 'QR_CENTER')]));
 
         return view('qr.stickers-print', [
             'pages' => $cells->chunk(self::COLUMNS * self::ROWS),
             'count' => $stickers->count(),
             'needsReissue' => $needsReissue,
+            'branding' => $branding,
+            'logoMode' => $logoMode,
+            'logoRatio' => QrTokenService::LOGO_RATIO,
         ]);
     }
 

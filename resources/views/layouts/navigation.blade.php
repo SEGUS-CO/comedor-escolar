@@ -13,13 +13,13 @@
         ? Gate::any(['settings.regional', 'prices.manage', 'schools.manage', 'users.manage']) : Gate::allows($i[2])));
     $school = app(\App\Support\CurrentSchool::class)->get();
 @endphp
-<nav x-data="{ open: false }" class="bg-white border-b border-gray-200 print:hidden">
+<nav x-data="{ open: false }" class="bg-white border-t-4 border-t-accent-base border-b border-gray-200 print:hidden">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div class="flex justify-between h-16">
             <div class="flex items-center gap-6">
                 <a href="{{ route('home') }}" class="flex items-center gap-2 shrink-0">
-                    <x-application-logo class="h-9 w-9" />
-                    <span class="hidden sm:block font-semibold text-gray-900">{{ __('app.name') }}</span>
+                    <x-brand-logo :branding="$branding" class="h-10 w-auto max-w-[8rem]" />
+                    <span class="hidden sm:block font-semibold text-brand-800">{{ $branding->shortName ?? __('app.name') }}</span>
                 </a>
                 <div class="hidden lg:flex lg:gap-1">
                     @foreach ($visible as [$route, $label])

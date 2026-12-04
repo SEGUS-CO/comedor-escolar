@@ -5,6 +5,7 @@ return [
     'name' => 'School Lunch',
     'tagline' => 'Prepaid school lunches for students, guardians and schools.',
     'phase' => 'Phase 0: data model and architecture. Screens are not available yet.',
+    'demo_banner' => 'DEMO: all data is fictitious. Do not enter real information.',
     'license' => 'Free software under the AGPL-3.0 license.',
 
     'movement_types' => [

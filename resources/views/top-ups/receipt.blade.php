@@ -9,7 +9,7 @@
             @elseif ($topUp->status === 'PENDING')
                 @can('top_ups.approve')
                     <form method="POST" action="{{ route('top-ups.approve', $topUp) }}">@csrf
-                        <button class="rounded-md bg-emerald-700 px-4 py-2 text-sm font-semibold text-white">{{ __('top_ups.approve') }}</button></form>
+                        <button class="rounded-md bg-brand-700 px-4 py-2 text-sm font-semibold text-white">{{ __('top_ups.approve') }}</button></form>
                 @endcan
             @endif
             <button type="button" onclick="window.print()" class="rounded-md bg-gray-800 px-4 py-2 text-sm text-white">{{ __('top_ups.print') }}</button>

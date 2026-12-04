@@ -6,7 +6,7 @@
                 @unless ($student->active)· {{ __('students.inactive') }}@endunless</p>
         </div>
         <div class="flex flex-wrap gap-2">
-            @can('top_ups.cash')<a href="{{ route('top-ups.create', ['student' => $student->id]) }}" class="rounded-md bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-600">{{ __('students.top_up') }}</a>@endcan
+            @can('top_ups.cash')<a href="{{ route('top-ups.create', ['student' => $student->id]) }}" class="rounded-md bg-brand-700 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-600">{{ __('students.top_up') }}</a>@endcan
             @can('students.manage')<a href="{{ route('students.edit', $student) }}" class="rounded-md bg-white border px-4 py-2 text-sm">{{ __('students.edit') }}</a>@endcan
         </div>
     </x-slot>
@@ -35,14 +35,14 @@
                 <div class="mt-4 space-y-3 print:hidden">
                     @can('qr_tokens.print')
                         @if (! $qr || $qr->token !== null)
-                            <a href="{{ route('qr.stickers', ['students' => [$student->id]]) }}" class="inline-block rounded-md bg-emerald-700 px-3 py-2 text-sm font-semibold text-white">{{ __('students.qr.print') }}</a>
+                            <a href="{{ route('qr.stickers', ['students' => [$student->id]]) }}" class="inline-block rounded-md bg-brand-700 px-3 py-2 text-sm font-semibold text-white">{{ __('students.qr.print') }}</a>
                         @endif
                     @endcan
                     @can('qr_tokens.manage')
                         @if (! $qr)
                             <form method="POST" action="{{ route('students.qr.issue', $student) }}">
                                 @csrf
-                                <button class="rounded-md bg-emerald-700 px-3 py-2 text-sm font-semibold text-white">{{ __('students.qr.issue') }}</button>
+                                <button class="rounded-md bg-brand-700 px-3 py-2 text-sm font-semibold text-white">{{ __('students.qr.issue') }}</button>
                             </form>
                         @else
                             <details class="rounded-md border border-red-200 p-3" @if ($errors->hasAny(['confirm', 'reason'])) open @endif>

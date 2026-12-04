@@ -396,7 +396,35 @@ records exist (`ROLLBACK_REFUSED_MONEY_RECORDS_EXIST`), because deleting the led
 - **Test a restore at least once**, and after every PostgreSQL major upgrade: `pg_restore` into a scratch database,
   then count rows.
 
-## 6. Checklist for each release
+## 6. Demo period on the production server
+
+A school can try the application on the real server with **fictitious** data before going live. Every page shows a
+"DEMO" banner while the school is marked `is_demo`.
+
+```bash
+set -a; . /etc/comedor-escolar/deploy.env; set +a       # DBMATE_DATABASE_URL (schema owner)
+cd "$APP_DIR"
+psql "$DBMATE_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f db/demo/1-load-demo-data.sql
+psql "$DBMATE_DATABASE_URL" -X -v ON_ERROR_STOP=1 -v name='…' -v short_name='…' -v primary='#rrggbb' \
+     -v accent='#rrggbb' -v font=NUNITO -f db/demo/2-demo-identity.sql   # every variable: see the file header
+php artisan user:set-password admin@demo.test      # also tesoreria@, cajero@, acudiente@demo.test
+```
+
+Then log in as `admin@demo.test`, upload the logo (Settings → Identity and contact) and reissue the QR codes of the
+students to print (the demo tokens `DEMO-A001`… can be typed in the POS, but cannot be reprinted on the server).
+
+**Going live** (the demo data must not stay):
+
+```bash
+scripts/backup.sh                                      # a backup of the demo, just in case
+psql "$DBMATE_DATABASE_URL" -X -v ON_ERROR_STOP=1 -v confirm=comedor_escolar -f db/demo/wipe-demo.sql
+rm -rf storage/app/public/branding storage/app/private/transfer-receipts   # demo logo and receipts
+php artisan cache:clear
+```
+
+Then create the real school and its first administrator, and upload the logo again.
+
+## 7. Checklist for each release
 
 - [ ] CI green on the commit to deploy (`composer test`, shellcheck).
 - [ ] Migrations follow expand / contract; nothing drops what the running code uses.

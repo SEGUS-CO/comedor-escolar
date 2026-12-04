@@ -3,7 +3,7 @@
         <h1 class="font-semibold text-xl text-gray-800">{{ __('nav.top_ups') }}</h1>
         <div class="flex gap-2">
         @can('top_ups.verify_transfers')<a href="{{ route('top-ups.transfers') }}" class="rounded-md bg-white border border-amber-300 px-4 py-2 text-sm text-amber-800">{{ __('top_ups.transfer.title') }}</a>@endcan
-        @can('top_ups.cash')<a href="{{ route('top-ups.create') }}" class="rounded-md bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-600">{{ __('top_ups.new') }}</a>@endcan
+        @can('top_ups.cash')<a href="{{ route('top-ups.create') }}" class="rounded-md bg-brand-700 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-600">{{ __('top_ups.new') }}</a>@endcan
         </div>
     </x-slot>
     <form method="GET" class="mb-4 flex flex-wrap gap-3 bg-white p-4 rounded-lg shadow-sm">
@@ -26,7 +26,7 @@
             <tbody class="divide-y divide-gray-100">
                 @forelse ($topUps as $t)
                     <tr class="hover:bg-gray-50">
-                        <td class="px-4 py-2"><a class="text-emerald-800 hover:underline" href="{{ route('top-ups.receipt', $t) }}">{{ str_pad((string) $t->id, 6, '0', STR_PAD_LEFT) }}</a></td>
+                        <td class="px-4 py-2"><a class="text-brand-800 hover:underline" href="{{ route('top-ups.receipt', $t) }}">{{ str_pad((string) $t->id, 6, '0', STR_PAD_LEFT) }}</a></td>
                         <td class="px-4 py-2 whitespace-nowrap">{{ \App\Support\SchoolTime::format($t->created_at) }}</td>
                         <td class="px-4 py-2">{{ $t->first_names }} {{ $t->last_names }} <span class="text-gray-500">· {{ $t->grade_name }}</span></td>
                         <td class="px-4 py-2">{{ __('app.top_up_channels.'.$t->channel) }}</td>

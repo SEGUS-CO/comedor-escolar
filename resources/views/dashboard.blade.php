@@ -7,7 +7,7 @@
         </div>
         <div class="flex gap-2">
             @can('pos.access')<a href="{{ route('pos.index') }}" class="rounded-md bg-gray-800 px-4 py-2 text-sm text-white">{{ __('nav.pos') }}</a>@endcan
-            @can('top_ups.cash')<a href="{{ route('top-ups.create') }}" class="rounded-md bg-emerald-700 px-4 py-2 text-sm font-semibold text-white">{{ __('top_ups.new') }}</a>@endcan
+            @can('top_ups.cash')<a href="{{ route('top-ups.create') }}" class="rounded-md bg-brand-700 px-4 py-2 text-sm font-semibold text-white">{{ __('top_ups.new') }}</a>@endcan
         </div>
     </x-slot>
 
@@ -53,7 +53,7 @@
     <section class="mt-6 bg-white rounded-lg shadow-sm overflow-hidden">
         <div class="flex items-center justify-between px-5 pt-5">
             <h2 class="font-semibold text-gray-800">{{ __('dashboard.low_balance_list') }}</h2>
-            @can('students.view')<a href="{{ route('students.index', ['balance' => 'low']) }}" class="text-sm text-emerald-700 hover:underline">{{ __('dashboard.see_all') }}</a>@endcan
+            @can('students.view')<a href="{{ route('students.index', ['balance' => 'low']) }}" class="text-sm text-brand-700 hover:underline">{{ __('dashboard.see_all') }}</a>@endcan
         </div>
         <table class="mt-3 min-w-full divide-y divide-gray-200 text-sm">
             <tbody class="divide-y divide-gray-100">
@@ -62,7 +62,7 @@
                         <td class="px-5 py-2"><a href="{{ route('students.show', $s->id) }}" class="font-medium text-gray-900 hover:underline">{{ $s->name }}</a>
                             <span class="text-gray-500">· {{ $s->grade_name }} · {{ $s->student_code }}</span></td>
                         <td class="px-5 py-2 text-right"><x-balance-badge :units="(int) $s->balance_units" :low="true" /></td>
-                        <td class="px-5 py-2 text-right">@can('top_ups.cash')<a href="{{ route('top-ups.create', ['student' => $s->id]) }}" class="rounded-md bg-emerald-700 px-3 py-1 text-white">{{ __('students.top_up') }}</a>@endcan</td>
+                        <td class="px-5 py-2 text-right">@can('top_ups.cash')<a href="{{ route('top-ups.create', ['student' => $s->id]) }}" class="rounded-md bg-brand-700 px-3 py-1 text-white">{{ __('students.top_up') }}</a>@endcan</td>
                     </tr>
                 @empty
                     <tr><td class="px-5 py-4 text-gray-500">{{ __('dashboard.no_low_balance') }}</td></tr>

@@ -1,0 +1,11 @@
+-- ==================================================================
+-- DEMO, step 1 of 2: load the fictitious demo school (school code DEMO, 60 students, three weeks of
+-- history, 4 login accounts *@demo.test WITHOUT password). Marked is_demo = true.
+-- It is the same data as the local presentation (db/seeds/presentation.sql), included here.
+--
+-- Run as the schema owner, on an EMPTY database (it does nothing if school DEMO already exists):
+--   psql "$DBMATE_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f db/demo/1-load-demo-data.sql
+-- Then: db/demo/2-demo-identity.sql, and the passwords with  php artisan user:set-password <email>
+-- When the feedback period ends: db/demo/wipe-demo.sql (deletes everything, leaves the database empty).
+-- ==================================================================
+\ir ../seeds/presentation.sql

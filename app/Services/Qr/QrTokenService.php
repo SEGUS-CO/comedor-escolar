@@ -21,6 +21,9 @@ use Illuminate\Support\Facades\DB;
  */
 class QrTokenService
 {
+    /** Side of the logo box over a QR, as a fraction of the QR side (with High error correction). */
+    public const LOGO_RATIO = 0.24;
+
     public const REISSUE_PREFIX = 'REISSUED: ';
 
     /** Issues a token for a student WITHOUT an active one (the database allows one active per student). */
@@ -130,14 +133,17 @@ class QrTokenService
         return hash_equals($hashHex, hash('sha256', $token)) ? $token : null;
     }
 
-    /** The QR as inline SVG markup. */
-    public function svg(string $token, int $size = 180): string
+    /**
+     * The QR as inline SVG markup. $forLogo: High error correction (30%), because the sticker sheet lays
+     * the school logo over the center (see qr/stickers-print, at most LOGO_RATIO of the side).
+     */
+    public function svg(string $token, int $size = 180, bool $forLogo = false): string
     {
         $result = (new Builder(
             writer: new SvgWriter,
             writerOptions: [SvgWriter::WRITER_OPTION_EXCLUDE_XML_DECLARATION => true],
             data: $token,
-            errorCorrectionLevel: ErrorCorrectionLevel::Medium,
+            errorCorrectionLevel: $forLogo ? ErrorCorrectionLevel::High : ErrorCorrectionLevel::Medium,
             size: $size,
             margin: 4,
         ))->build();

@@ -16,7 +16,7 @@
                 <div class="text-sm font-medium text-gray-700">{{ __('portal.how_many') }}</div>
                 <div class="mt-2 grid grid-cols-4 gap-2">
                     @foreach ($shortcuts as $s)
-                        <button type="button" @click="quantity = {{ $s['units'] }}; quote()" :class="quantity === {{ $s['units'] }} ? 'bg-emerald-700 text-white' : 'bg-gray-100'" class="rounded-lg px-2 py-3 text-sm font-semibold">{{ $s['label'] }}</button>
+                        <button type="button" @click="quantity = {{ $s['units'] }}; quote()" :class="quantity === {{ $s['units'] }} ? 'bg-brand-700 text-white' : 'bg-gray-100'" class="rounded-lg px-2 py-3 text-sm font-semibold">{{ $s['label'] }}</button>
                     @endforeach
                 </div>
                 <label for="quantity" class="mt-3 block text-sm text-gray-600">{{ __('top_ups.custom_quantity') }}</label>
@@ -36,7 +36,7 @@
                 @endif
             </dl>
             <p class="text-xs text-gray-500">{{ $school->gateway_fee_mode === \App\Models\School::FEE_GUARDIAN_PAYS ? __('portal.fee_note_guardian') : __('portal.fee_note') }}</p>
-            <button class="w-full rounded-lg bg-emerald-700 px-4 py-3 font-semibold text-white hover:bg-emerald-600">{{ __('portal.pay', ['gateway' => __('portal.gateways.'.$gatewayCode)]) }}</button>
+            <button class="w-full rounded-lg bg-brand-700 px-4 py-3 font-semibold text-white hover:bg-brand-600">{{ __('portal.pay', ['gateway' => __('portal.gateways.'.$gatewayCode)]) }}</button>
         </form>
     @endif
 </x-app-layout>

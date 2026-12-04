@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AdjustmentController;
+use App\Http\Controllers\BrandingController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\LocaleController;
@@ -73,6 +74,8 @@ Route::middleware('auth')->group(function () {
         Route::put('/regional', [SettingsController::class, 'updateRegional'])->middleware('can:settings.regional')->name('regional.update');
         Route::get('/prices', [SettingsController::class, 'prices'])->middleware('can:prices.manage')->name('prices');
         Route::post('/prices', [SettingsController::class, 'storePrice'])->middleware('can:prices.manage')->name('prices.store');
+        Route::get('/identity', [BrandingController::class, 'edit'])->middleware('can:schools.manage')->name('identity');
+        Route::put('/identity', [BrandingController::class, 'update'])->middleware('can:schools.manage')->name('identity.update');
         Route::get('/payments', [SettingsController::class, 'payments'])->middleware('can:schools.manage')->name('payments');
         Route::put('/payments', [SettingsController::class, 'updatePayments'])->middleware('can:schools.manage')->name('payments.update');
         Route::get('/users', [SettingsController::class, 'users'])->middleware('can:users.manage')->name('users');

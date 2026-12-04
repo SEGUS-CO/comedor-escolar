@@ -50,7 +50,7 @@ psql_as() { local role="$1"; shift; PGOPTIONS="-c role=$role" psql "$ADMIN_DB_UR
 dbm() { dbmate --url "$OWNER_URL" --migrations-dir db/migrations --no-dump-schema "$@"; }
 
 cleanup() {
-    psql "$ADMIN_URL" -X -q -c "DROP DATABASE IF EXISTS ${DB}_concurrency WITH (FORCE)" -c "DROP DATABASE IF EXISTS $DB WITH (FORCE)" >/dev/null 2>&1 || true
+    psql "$ADMIN_URL" -X -q -c "DROP DATABASE IF EXISTS ${DB}_concurrency WITH (FORCE)" -c "DROP DATABASE IF EXISTS ${DB}_demo WITH (FORCE)" -c "DROP DATABASE IF EXISTS $DB WITH (FORCE)" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
 
@@ -104,6 +104,41 @@ FIRST="$(sed -n 's/^S1 \([0-9]*\) f$/\1/p' <<<"$OUT")"
 [[ -n "$FIRST" ]] && grep -q "^S2 $FIRST t$" <<<"$OUT"
 [[ "$(psql "$CONC_URL" -X -At -c "SELECT count(*) FROM account_movements WHERE idempotency_key = 'conc-retry-0001'")" == 1 ]]
 pass "T23 the same key from two sessions: the second waits and gets was_duplicate=true; one movement"
+
+section "Demo SQL (load, identity, wipe) on a copy of the test database"
+psql_admin -c "CREATE DATABASE ${DB}_demo TEMPLATE $DB OWNER comedor_owner" >/dev/null
+DEMO_URL="$(db_url "${DB}_demo")"
+demo_sql() { PGOPTIONS="-c role=comedor_owner" psql "$DEMO_URL" -X -q -v ON_ERROR_STOP=1 "$@" 2>&1; }
+demo_count() { psql "$DEMO_URL" -X -At -c "$1"; }
+BEFORE="$(demo_count "SELECT count(*) FROM account_movements")"
+
+OUT="$(demo_sql -f db/demo/wipe-demo.sql || true)"
+grep -q "pass -v confirm" <<<"$OUT" && [[ "$(demo_count "SELECT count(*) FROM account_movements")" == "$BEFORE" ]]
+OUT="$(demo_sql -v confirm=wrong_name -f db/demo/wipe-demo.sql || true)"
+grep -q "does not match" <<<"$OUT" && [[ "$(demo_count "SELECT count(*) FROM account_movements")" == "$BEFORE" ]]
+OUT="$(demo_sql -v confirm="${DB}_demo" -f db/demo/wipe-demo.sql || true)"
+grep -q "NOT demo schools" <<<"$OUT" && [[ "$(demo_count "SELECT count(*) FROM account_movements")" == "$BEFORE" ]]
+pass "T65a wipe-demo refuses without confirm, with a wrong name, and while a non-demo school exists (nothing changed)"
+
+demo_count "UPDATE schools SET is_demo = true" >/dev/null
+demo_sql -v confirm="${DB}_demo" -f db/demo/wipe-demo.sql >/dev/null
+[[ "$(demo_count "SELECT (SELECT count(*) FROM schools) + (SELECT count(*) FROM students) + (SELECT count(*) FROM account_movements) + (SELECT count(*) FROM audit_log)")" == 0 ]]
+[[ "$(demo_count "SELECT string_agg(email, ',') FROM users")" == "system@comedor-escolar.invalid" ]]
+[[ "$(demo_count "SELECT count(*) FROM roles")" -gt 0 && "$(demo_count "SELECT count(*) FROM role_permissions")" -gt 0 ]]
+if demo_sql -c "TRUNCATE account_movements" >/dev/null; then echo "  FAIL T65b the ledger TRUNCATE guard was left disabled" >&2; exit 1; fi
+if demo_sql -c "TRUNCATE audit_log" >/dev/null; then echo "  FAIL T65b the audit TRUNCATE guard was left disabled" >&2; exit 1; fi
+pass "T65b wipe-demo empties every school, user (but the system user) and audit row; keeps the catalogs; guards back on"
+
+demo_sql -f db/demo/1-load-demo-data.sql >/dev/null
+[[ "$(demo_count "SELECT count(*) FROM students s JOIN schools c ON c.id = s.school_id WHERE c.code = 'DEMO' AND c.is_demo")" == 60 ]]
+demo_sql -v name='Colegio de Prueba' -v short_name=CP -v primary='#0C1A40' -v accent='#00bac7' -v font=nunito \
+    -v website='https://example.org' -f db/demo/2-demo-identity.sql >/dev/null
+[[ "$(demo_count "SELECT name || '|' || short_name || '|' || brand_primary_color || '|' || brand_font || '|' || timezone FROM schools WHERE code = 'DEMO'")" \
+    == "Colegio de Prueba|CP|#0c1a40|NUNITO|America/Bogota" ]]
+demo_sql -v confirm="${DB}_demo" -f db/demo/wipe-demo.sql >/dev/null
+[[ "$(demo_count "SELECT count(*) FROM schools")" == 0 ]]
+psql_admin -c "DROP DATABASE ${DB}_demo WITH (FORCE)" >/dev/null
+pass "T65c demo load (60 students, is_demo) -> identity from psql variables (others kept) -> wipe again"
 
 section "Rollback guard"
 # Later migrations may roll back; the BASE migration (it holds the ledger) must refuse.
