@@ -32,7 +32,7 @@
                 <div class="text-xs uppercase tracking-wide text-gray-300">{{ __('pos.served_today') }}</div>
                 <div class="text-3xl font-bold tabular-nums" x-text="servedToday" data-testid="served-today">{{ $servedToday }}</div>
             </div>
-            <button type="button" @click.stop="openCamera()" class="rounded-xl bg-brand-700 hover:bg-brand-600 px-4 py-3 font-semibold">{{ __('pos.camera') }}</button>
+            <button type="button" @click.stop="openCamera()" class="rounded-xl bg-accent-600 hover:bg-accent-700 ring-1 ring-white/20 px-4 py-3 font-semibold">{{ __('pos.camera') }}</button>
             <button type="button" @click.stop="searchOpen = true; $nextTick(() => $refs.search.focus())" class="rounded-xl bg-gray-700 hover:bg-gray-600 px-4 py-3 font-semibold">{{ __('pos.search') }}</button>
             @if ($canReverse)
                 <button type="button" @click.stop="reverseOpen = true; $nextTick(() => $refs.reason.focus())" :disabled="!lastMovement"
@@ -51,7 +51,7 @@
                        @blur="setTimeout(() => focus(), 300)" @if (! $canRegister) disabled @endif
                        placeholder="{{ __('pos.scan_placeholder') }}"
                        class="flex-1 rounded-2xl border-0 bg-white text-gray-900 text-2xl px-5 py-4 focus:ring-4 focus:ring-brand-400">
-                <button type="submit" class="rounded-2xl bg-brand-600 hover:bg-brand-500 px-6 text-xl font-semibold">{{ __('pos.register') }}</button>
+                <button type="submit" class="rounded-2xl bg-accent-600 hover:bg-accent-700 px-6 text-xl font-semibold">{{ __('pos.register') }}</button>
             </form>
 
             {{-- Result --}}

@@ -37,6 +37,20 @@ Es la primera pestaña de Configuración. Todo queda en la base, nada fijo en el
 - **Portal de acudientes:** muestra la bienvenida arriba y el contacto abajo; el teléfono se puede tocar para llamar.
 - **Colegio de demostración:** cada pantalla muestra la franja "DEMOSTRACIÓN: todos los datos son ficticios".
 
+### B2) Menú con íconos (segundo commit)
+
+- **Menú superior:** cada opción lleva su ícono (Heroicons, licencia MIT, sin dependencia nueva), y la opción activa se
+  resalta con el color del colegio.
+- **Según el ancho de pantalla:**
+  - en pantallas medianas solo se ven los íconos, y el nombre aparece al pasar el mouse;
+  - desde 1280 px, ícono y nombre;
+  - en el celular, el menú desplegable también lleva íconos.
+- **Tarjetas del tablero:** el borde usa el color del colegio.
+- **POS:** los botones usan el color de acento, para que se distingan sobre el fondo oscuro.
+- **Contacto del portal:** íconos en lugar de emojis, que algunos equipos muestran como cuadritos.
+- **Revisado con capturas reales** (Chromium) en 1366 y 1100 px, el menú del celular, el inicio de sesión, el POS y
+  el portal.
+
 ### C) Logo en los stickers QR
 
 - **En el centro:** el QR se genera con **corrección de errores alta** (30 %) y el logo tapa a lo sumo el 24 % del

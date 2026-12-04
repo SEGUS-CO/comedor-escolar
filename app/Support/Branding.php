@@ -85,7 +85,7 @@ final class Branding
 
     public function logoUrl(): ?string
     {
-        return $this->logoPath ? Storage::disk('public')->url($this->logoPath) : null;
+        return $this->logoPath ? asset('storage/'.$this->logoPath) : null;   // same host as the page
     }
 
     public function logoFile(): ?string
